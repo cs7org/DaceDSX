@@ -308,10 +308,11 @@ class SynchronizationParticipationTest(unittest.TestCase):
         ts = TimeSync('broker', 'registry', 'sync', 'me', initNoParticipants=2, logging=False, waitTimeout=1.0)
         ts.processSyncMsg(syncMsg('me', 'join'))
         ts.producer.produce = MagicMock()
-        ts.consumer.poll = MagicMock(return_value=None)
-        with patch('TimeSync.time.monotonic', side_effect=[0.0, 1.0]):
+        ts.consumer.poll = MagicMock(side_effect=[None])
+        with patch('TimeSync.time.monotonic', side_effect=[0.0, 0.5, 1.0]):
             with self.assertRaisesRegex(TimeoutError, "participants to join"):
                 ts.joinTiming()
+        ts.consumer.poll.assert_called_once()
         ts.producer.produce.assert_called_once_with(topic='sync', value=syncMsg('me', 'join'))
         self.assertEqual(ts.participants, {'me': 0})
 
@@ -320,7 +321,7 @@ class SynchronizationParticipationTest(unittest.TestCase):
         ts.addExpectedTopic('grid.power')
         ts.processSyncMsg(syncMsg('A', 'join'))
         ts.processSyncMsg(syncMsg('A', 'request', time=10))
-        ts.processSyncMsg(syncMsg('B', 'request', time=20, messages={'grid.power': 3}))
+        ts.processSyncMsg(syncMsg('B', 'request', time=5, messages={'grid.power': 3}))
         self.assertEqual(ts.participants, {'A': 10})
         self.assertEqual(ts.lbts, 10)
         self.assertEqual(ts.expectedReceiveCount['grid.power'], 0)

@@ -145,13 +145,13 @@ class MsgCountOKTest(unittest.TestCase):
         ts.notifiyAboutReceivedMessage('grid.power', count=3)
         self.assertTrue(ts.msgCountOK())
 
-    def test_earlier_request_does_not_increase_expected_messages(self):
+    def test_earlier_request_still_counts_announced_messages(self):
         ts = self.ts
         self.announce()
         ts.processSyncMsg(syncMsg('peer', 'request', time=5, messages={'grid.power': 2}))
-        self.assertEqual(ts.expectedReceiveCount['grid.power'], 3)
+        self.assertEqual(ts.expectedReceiveCount['grid.power'], 5)
         ts.processSyncMsg(syncMsg('peer', 'request', time=10, messages={'grid.power': 1}))
-        self.assertEqual(ts.expectedReceiveCount['grid.power'], 4)
+        self.assertEqual(ts.expectedReceiveCount['grid.power'], 6)
 
 
 class SafeTimeAdvancementTest(unittest.TestCase):

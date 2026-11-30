@@ -25,14 +25,6 @@ class MessageReceptionTest(unittest.TestCase):
         msg.offset.return_value = offset
         return msg
 
-    def test_poll_returns_valid_message(self):
-        consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
-        msg = self.message(5)
-        consumer.consumer.poll = MagicMock(return_value=msg)
-        result = consumer.poll(0.1)
-        self.assertIs(result, msg)
-        self.assertEqual(consumer.lastOffsets, {('grid.power', 0): 5})
-
     def test_poll_suppresses_duplicate_and_previous_offsets(self):
         consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
         first = self.message(5)

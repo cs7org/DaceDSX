@@ -51,5 +51,17 @@ class MessageReceptionTest(unittest.TestCase):
         self.assertIs(consumer.poll(0.1), fourth)
         self.assertEqual(consumer.lastOffsets, {('grid.power', 0): 5, ('grid.power', 1): 6})
 
+    def test_restart_retains_offsets(self):
+        consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
+        first = self.message(5, partition=0)
+        second = self.message(8, partition=1)
+        consumer.consumer.poll = MagicMock(side_effect=[first, second])
+        self.assertIs(consumer.poll(0.1), first)
+        self.assertIs(consumer.poll(0.1), second)
+        with patch.object(sys.modules['KafkaConsumer'], 'AvroConsumerStrKey') as newConsumer:
+            consumer._restart()
+        self.assertIs(consumer.consumer, newConsumer.return_value)
+        self.assertEqual(consumer.lastOffsets, {('grid.power', 0): 5, ('grid.power', 1): 8})
+
 if __name__ == '__main__':
     unittest.main()

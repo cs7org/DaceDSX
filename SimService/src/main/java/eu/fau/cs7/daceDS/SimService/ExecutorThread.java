@@ -25,7 +25,7 @@ import eu.fau.cs7.daceDS.datamodel.Scenario;
  * 
  * @author guetlein
  */
-public class ExecutorThread extends Thread{
+public class ExecutorThread extends Thread implements WrapperExecution {
 
 	Scenario scenario;
 	String basePath;
@@ -34,11 +34,12 @@ public class ExecutorThread extends Thread{
 	List<String> killCmd;
 	String type;
 	String id;
-	Process proc = null;
+	volatile Process proc = null;
 	long pid = -1;
-	boolean running = false;
-	boolean startFailed = false;
-	int exitVal = -1;
+	volatile boolean running = false;
+	volatile boolean startFailed = false;
+	volatile int exitVal = -1;
+	private boolean cancelled;
 
 	Logger logger = Logger.getLogger(ExecutorThread.class.getName());
 	
@@ -71,10 +72,13 @@ public class ExecutorThread extends Thread{
 	public void run() {
 		logger.info("Callstring is: " + callCmd);
 		try {
-			running = true;
 			//child output is never read, so send it to a file instead of a pipe that fills up
 			Files.createDirectories(logFile.getParentFile().toPath());
-			proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+			synchronized (this) {
+				if (cancelled) return;
+				proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+				running = true;
+			}
 			pid = proc.pid();
 			
 			exitVal = proc.waitFor();
@@ -91,7 +95,10 @@ public class ExecutorThread extends Thread{
 	}
 
 	public void terminate() {
-		if(proc == null || !running) return;
+		synchronized (this) {
+			cancelled = true;
+			if (proc == null || !running) return;
+		}
 		proc.destroy();
 		try {
 			if(proc.waitFor(5, TimeUnit.SECONDS)) return;

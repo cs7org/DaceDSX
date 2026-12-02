@@ -88,7 +88,6 @@ public class ScenarioManager {
 		
 		ScenarioInstanceExecutor t = runningScenarioThreads.get(scenario);
 			t.kill();
-			t.interrupt();
 			try {
 				t.join(KILL_JOIN_MS);
 			} catch (InterruptedException e) {

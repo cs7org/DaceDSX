@@ -8,10 +8,10 @@ In 2025, it has been relicensed under the MIT License (https://choosealicense.co
 */
 package eu.fau.cs7.daceDS.SimService;
 import java.util.HashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.Map.Entry;
 import java.util.StringJoiner;
 
-import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.log4j.Logger;
 
 import eu.fau.cs7.daceDS.Component.Config;
@@ -31,10 +31,9 @@ import eu.fau.cs7.daceDS.datamodel.Translator;
 public class ScenarioInstanceExecutor extends Thread{
 
 
-	private String basePath;
-	private String logDir;
+	private final WrapperLauncher launcher;
+	private static final long STARTUP_TIMEOUT_MS = 30_000;
 	private Scenario scenario;
-	private boolean debug;
 	private String scenarioID;
 	private String kafkaID;
 	private boolean done = false;
@@ -42,17 +41,20 @@ public class ScenarioInstanceExecutor extends Thread{
 	private String terminationStatus;
 	
 	//Each thread executes one instance and hold its status
-	HashMap<String, ExecutorThread> threads;
+	final HashMap<String, WrapperExecution> threads = new HashMap<>();
 
 	static Logger logger  = Logger.getLogger(ScenarioInstanceExecutor.class.getName());
 
 	public ScenarioInstanceExecutor(Scenario scenario, boolean debug) {
+		this(scenario, (sce, type, id) -> new ExecutorThread(
+			Config.get(Config.EXECUTABLES_ROOT), Config.get(Config.LOG_DIR), type, id, sce));
+	}
+
+	ScenarioInstanceExecutor(Scenario scenario, WrapperLauncher launcher) {
 		this.scenario = scenario;
 		this.scenarioID = scenario.getScenarioID().toString();
-		this.debug = debug;
 		this.kafkaID = scenario.getScenarioID()+ScenarioInstanceExecutor.class.getName();
-		this.basePath = Config.get(Config.EXECUTABLES_ROOT);
-		this.logDir = Config.get(Config.LOG_DIR);
+		this.launcher = launcher;
 	}
 
 	public void run() {
@@ -61,7 +63,7 @@ public class ScenarioInstanceExecutor extends Thread{
 		
 		
 		//todo: and now wait or terminate this thread?
-		for(Thread t : threads.values()) {
+		for(WrapperExecution t : threads.values()) {
 			try {
 				t.join();
 			} catch (InterruptedException e) {
@@ -69,7 +71,6 @@ public class ScenarioInstanceExecutor extends Thread{
 			}
 		}
 		terminationStatus = describeTermination();
-		threads.clear();
 
 		logger.info("ScenarioRunnerThread is exiting for " + scenarioID);
 	}
@@ -77,8 +78,8 @@ public class ScenarioInstanceExecutor extends Thread{
 	/** Status line for the end of the scenario, naming instances that failed to start or exited non-zero. */
 	private String describeTermination() {
 		StringJoiner failed = new StringJoiner(", ");
-		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
-			ExecutorThread t = entry.getValue();
+		for(Entry<String, WrapperExecution> entry : threads.entrySet()) {
+			WrapperExecution t = entry.getValue();
 			if(t.hasStartFailed()) failed.add(entry.getKey() + " (start failed)");
 			else if(t.getExitVal() != 0) failed.add(entry.getKey() + " (exit " + t.getExitVal() + ")");
 		}
@@ -96,74 +97,80 @@ public class ScenarioInstanceExecutor extends Thread{
 		startTime = System.currentTimeMillis();
 
 		/* Start requested simulators and translators */
-		threads = executeInstances(scenario,debug);
 		try {
+			executeInstances();
 			Thread.sleep(Config.DEFAULT_WAIT_MS);
+			long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STARTUP_TIMEOUT_MS);
+			for (Entry<String, WrapperExecution> entry : threads.entrySet()) {
+				long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+				if (!entry.getValue().awaitStartup(Math.max(0, remainingMs))) {
+					logger.error(entry.getKey() + " failed to start for " + scenarioID);
+					stopAfterFailedStartup();
+					return false;
+				}
+			}
+
+			// Publish the scenario for wrappers and acknowledge the CLI submission.
+			ProducerImplKafka<Scenario> writer = new ProducerImplKafka<>(kafkaID);
+			writer.init();
+			try {
+				if (writer.publish(Config.getProvisionTopic(scenarioID, Config.get(Config.TOPIC_SCENARIO)),
+						scenario, 0)) return true;
+			} finally {
+				writer.close();
+			}
 		} catch (InterruptedException e) {
-			logger.info(e.getLocalizedMessage());
+			Thread.currentThread().interrupt();
+		} catch (RuntimeException e) {
+			logger.error("Could not initialize scenario " + scenarioID, e);
 		}
-
-		/* An instance that could not be started or already died is fatal for the whole scenario */
-		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
-			ExecutorThread t = entry.getValue();
-			if(!t.hasStartFailed() && (t.isRunning() || t.getExitVal() == 0)) continue;
-			logger.error(entry.getKey() + " failed to start (exit " + t.getExitVal() + ") --> terminating all instances of " + scenarioID);
-			kill();
-			return false;
-		}
-
-		/* Repost ScenarioFile --> acts as ACK and can be used by the tools to read parameters */
-		logger.info("Acking SCE to "+Config.getProvisionTopic(scenarioID, Config.get(Config.TOPIC_SCENARIO)));
-		boolean succPub = true;
-		try {
-			ProducerImplKafka<Scenario> kafkaWriter = new ProducerImplKafka<Scenario>(kafkaID);	
-			kafkaWriter.init();
-			succPub = kafkaWriter.publish(Config.getProvisionTopic(scenarioID, Config.get(Config.TOPIC_SCENARIO)), scenario, 0);
-			kafkaWriter.close();
-		} catch (TimeoutException e) {
-			logger.error(e.getLocalizedMessage());
-			return false;
-		}
-		if(!succPub) return false;
-
-		return true;
+		stopAfterFailedStartup();
+		return false;
 	}
 
-	public HashMap<String, ExecutorThread> executeInstances(Scenario scenario, boolean debug) {
+	private void stopAfterFailedStartup() {
+		kill();
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		try {
+			for (WrapperExecution execution : threads.values()) {
+				long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+				if (remainingMs > 0) execution.join(remainingMs);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	void executeInstances() {
 		logger.info("Running scenario " + scenario.getScenarioID());
 		logger.info("No. of trafficsims: " + scenario.getBuildingBlocks().size());
 		
-		HashMap<String, ExecutorThread> threads= new HashMap<String,ExecutorThread>();
-
 		for(BB sim : scenario.getBuildingBlocks()) {
-			ExecutorThread t = new ExecutorThread(basePath, logDir, sim.getType().toString(), sim.getInstanceID().toString(), scenario);
-			threads.put(sim.getInstanceID().toString(), t);
-			logger.info("Added thread for "+sim.getInstanceID().toString());
-			t.start();
+			launch(sim.getType().toString(), sim.getInstanceID().toString());
 		}
 		
 		for(Projector proj : scenario.getProjectors()) {
-			ExecutorThread t = new ExecutorThread(basePath, logDir, "Projectors/"+proj.getType().toString(), proj.getProjectorID().toString(), scenario);
-			threads.put(proj.getProjectorID().toString(), t);
-			logger.info("Added thread for "+proj.getProjectorID().toString());
-			t.start();
+			launch("Projectors/" + proj.getType(), proj.getProjectorID().toString());
 		}		
 
 		for(Translator trans : scenario.getTranslators()) {
-			ExecutorThread t = new ExecutorThread(basePath, logDir, "Translators/"+trans.getType().toString(), trans.getTranslatorID().toString(), scenario); //todo: take from SCE
-			threads.put(trans.getTranslatorID().toString(), t);
-			logger.info("Added thread for "+trans.getTranslatorID().toString());
-			t.start();
+			launch("Translators/" + trans.getType(), trans.getTranslatorID().toString());
 		}
 		
-		return threads;
+	}
+
+	private void launch(String type, String id) {
+		if (threads.containsKey(id)) throw new IllegalArgumentException("Duplicate wrapper instance ID: " + id);
+		WrapperExecution execution = launcher.create(scenario, type, id);
+		threads.put(id, execution);
+		execution.start();
 	}
 	
 
 	public void printStatus() {
 		logger.info("\nScenarioInstanceExector "+scenarioID+", done="+done+", there are "+threads.size()+" threads:");
-		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
-			logger.info(entry.getKey()+": running="+entry.getValue().isRunning()+", exitCode="+entry.getValue().getExitVal()+", pid="+entry.getValue().getPID());
+		for(Entry<String, WrapperExecution> entry : threads.entrySet()) {
+			logger.info(entry.getKey()+": running="+entry.getValue().isRunning()+", exitCode="+entry.getValue().getExitVal());
 		}
 	}
 	
@@ -172,11 +179,8 @@ public class ScenarioInstanceExecutor extends Thread{
 	}
 	
 	public void kill() {
-		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
-			ExecutorThread et = entry.getValue();
-			if (et == null)
-				continue;	
-			et.terminate();
+		for(WrapperExecution execution : threads.values()) {
+			execution.terminate();
 		}
 
 		done = true;

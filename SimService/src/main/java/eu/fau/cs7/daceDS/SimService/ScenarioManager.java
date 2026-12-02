@@ -170,6 +170,10 @@ public class ScenarioManager {
 	}
 
 	public static int addScenarioRun(Scenario scenario, long timestamp) {
+		return addScenarioRun(scenario, timestamp, WrapperLauncher.configured());
+	}
+
+	static int addScenarioRun(Scenario scenario, long timestamp, WrapperLauncher launcher) {
 
 		//check if ids and types are safe to be used in a command line
 		String invalidID = findInvalidID(scenario);
@@ -196,7 +200,7 @@ public class ScenarioManager {
 
 		logger.info("Handing Scenario " + scenario.getScenarioID()+" to ScenarioRunner");
 		//ScenarioManager.printScenario(scenario);
-		ScenarioInstanceExecutor runner = new ScenarioInstanceExecutor(scenario, false);
+		ScenarioInstanceExecutor runner = new ScenarioInstanceExecutor(scenario, launcher);
 		
 		//prepare
 		if(!runner.instantiateScenario()) {

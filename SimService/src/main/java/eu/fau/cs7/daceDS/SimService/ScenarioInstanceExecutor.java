@@ -46,8 +46,7 @@ public class ScenarioInstanceExecutor extends Thread{
 	static Logger logger  = Logger.getLogger(ScenarioInstanceExecutor.class.getName());
 
 	public ScenarioInstanceExecutor(Scenario scenario, boolean debug) {
-		this(scenario, (sce, type, id) -> new ExecutorThread(
-			Config.get(Config.EXECUTABLES_ROOT), Config.get(Config.LOG_DIR), type, id, sce));
+		this(scenario, WrapperLauncher.process());
 	}
 
 	ScenarioInstanceExecutor(Scenario scenario, WrapperLauncher launcher) {

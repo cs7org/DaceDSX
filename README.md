@@ -50,6 +50,31 @@ Further we provide a contribution guide and information on the licensing and pub
 4.	Run the SendScenarioObject with your scenario file as input
 * (sudo) java -jar ./path_to/SimService/target/SendScenarioObject.jar ./path_to_scenario/scenario_file.json
 
+### Launch wrappers as Kubernetes Jobs
+
+The same Kafka submission command supports Kubernetes when SimService uses
+`executor=kubernetes` in its `config.properties`. The default is `executor=process`.
+
+1. Configure `kubernetesNamespace` and `kubernetesVolumeClaim`. Run SimService with
+   Kubernetes credentials that can create, read, and delete Jobs in that namespace.
+2. Set `kubernetesWrapper.<type>.image` for each scenario component type, using a
+   lower-case type key. For example, set `kubernetesWrapper.pandapowerwrapper.image`
+   to an image containing the pandapower wrapper. Set the optional
+   `kubernetesWrapper.<type>.command` to comma-separated arguments when the
+   image needs an explicit entrypoint. SimService passes the scenario ID, instance
+   ID, and standalone run ID (the scenario ID) as wrapper arguments.
+3. Before submitting, create `resources/<scenarioID>` and `results/<scenarioID>`
+   on the claim and stage the scenario's inputs under the resource directory.
+   The wrapper receives a writable copy at `RESOURCES_DIR` and can persist outputs
+   at `RESULTS_DIR`. The CLI still publishes the scenario's Kafka resources after
+   SimService acknowledges the scenario.
+4. Set broker and Schema Registry addresses reachable by SimService and the
+   wrapper Jobs. Use the optional `kubernetesWrapperConfigMap`, `kubernetesKafkaSecret`,
+   and `kubernetesKafkaCaSecret` settings for wrapper configuration and Kafka credentials.
+   The wrapper image and command keys use the lowercase component type, for example
+   `kubernetesWrapper.pandapowerwrapper.image` and `kubernetesWrapper.pandapowerwrapper.command`.
+   Submit with `SendScenarioObject.jar` and inspect the Job and its results on the claim.
+
 ## What to do to compile the SumoWrapper:
 1.	Install sumo (make sure to check out a release-tag from the sumo-git-repo)
 * https://sumo.dlr.de/docs/Installing/

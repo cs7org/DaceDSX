@@ -24,8 +24,7 @@ Further we provide a contribution guide and information on the licensing and pub
 * Install [Docker Desktop](https://docs.docker.com/engine/install/)
   * For Windows: Go to settings -> General and enable "Use the WSL 2 based engine"
   * For Linux: Go to settings -> General and enable "enable 'docker-compose' CLI alias" 
-* Do step 1 of the [Setup Confluent Platform](https://docs.confluent.io/platform/current/platform-quickstart.html#qs-prereq)  using the [Zookeeper-compose file](https://github.com/confluentinc/cp-all-in-one/blob/7.5.2-post/cp-all-in-one/docker-compose.yml) instead of the wget command (if an error occurs during compose up -d check if the indentation of the yaml-file is correct)
-* Navigate to Control Center at http://localhost:9021. It may take a minute or two for Control Center to start and load. Click the controlcenter.cluster tile.
+* Use the Compose file in the repository root for the local Kafka and Schema Registry stack.
 * For Windows Users: If an error occurs during the installation of docker or confluent try:
   * dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
   * wsl --update
@@ -43,37 +42,12 @@ Further we provide a contribution guide and information on the licensing and pub
 * `mv ./config.properties ./target/config.properties`
 * adapt the paths in the config.properties file
 2.	Open Docker and run Kafka:
- * docker-compose up -d
+ * docker-compose up -d --wait
  * docker-compose ps
 3.	Run the SimService:
 * (sudo) java -jar ./path_to/SimService/target/SimService-0.1-jar-with-dependencies.jar
 4.	Run the SendScenarioObject with your scenario file as input
 * (sudo) java -jar ./path_to/SimService/target/SendScenarioObject.jar ./path_to_scenario/scenario_file.json
-
-### Launch wrappers as Kubernetes Jobs
-
-The same Kafka submission command supports Kubernetes when SimService uses
-`executor=kubernetes` in its `config.properties`. The default is `executor=process`.
-
-1. Configure `kubernetesNamespace` and `kubernetesVolumeClaim`. Run SimService with
-   Kubernetes credentials that can create, read, and delete Jobs in that namespace.
-2. Set `kubernetesWrapper.<type>.image` for each scenario component type, using a
-   lower-case type key. For example, set `kubernetesWrapper.pandapowerwrapper.image`
-   to an image containing the pandapower wrapper. Set the optional
-   `kubernetesWrapper.<type>.command` to comma-separated arguments when the
-   image needs an explicit entrypoint. SimService passes the scenario ID, instance
-   ID, and standalone run ID (the scenario ID) as wrapper arguments.
-3. Before submitting, create `resources/<scenarioID>` and `results/<scenarioID>`
-   on the claim and stage the scenario's inputs under the resource directory.
-   The wrapper receives a writable copy at `RESOURCES_DIR` and can persist outputs
-   at `RESULTS_DIR`. The CLI still publishes the scenario's Kafka resources after
-   SimService acknowledges the scenario.
-4. Set broker and Schema Registry addresses reachable by SimService and the
-   wrapper Jobs. Use the optional `kubernetesWrapperConfigMap`, `kubernetesKafkaSecret`,
-   and `kubernetesKafkaCaSecret` settings for wrapper configuration and Kafka credentials.
-   The wrapper image and command keys use the lowercase component type, for example
-   `kubernetesWrapper.pandapowerwrapper.image` and `kubernetesWrapper.pandapowerwrapper.command`.
-   Submit with `SendScenarioObject.jar` and inspect the Job and its results on the claim.
 
 ## What to do to compile the SumoWrapper:
 1.	Install sumo (make sure to check out a release-tag from the sumo-git-repo)

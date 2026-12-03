@@ -23,6 +23,7 @@ services:
       KAFKA_CONFLUENT_LICENSE_TOPIC_REPLICATION_FACTOR: "1"
       KAFKA_CONFLUENT_BALANCER_ENABLE: "false"
       CONFLUENT_METRICS_ENABLE: "false"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     healthcheck:
       test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "broker:29092"]
       interval: 5s

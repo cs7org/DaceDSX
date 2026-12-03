@@ -143,6 +143,10 @@ public class Config
 		return inputStream;
 	}
 	
+	public static String get(String p, String defaultValue) {
+		return prop.getProperty(p, defaultValue);
+	}
+
 	public static String get(String p) {
 		String property = prop.getProperty(p);
 		if(property == null) {

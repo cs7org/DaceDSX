@@ -1,0 +1,40 @@
+{
+  "reference_run": "pv_bat_ieee13_eot_more_pv_2",
+  "run_started": "2026-12-03T12:59:33+01:00",
+  "run_finished": "2026-12-03T13:04:48+01:00",
+  "repository": "cs7org/DaceDSX",
+  "branch": "kube-launcher",
+  "commit": "40da2cf",
+  "local_changes_during_run": [
+    "docker-compose.yml: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 (later committed as 3506282)",
+    "_data/executables/{pandapower,PyPSA,liionpack}Wrapper/run.sh: started in gnome-terminal with tee to logs/ (no effect on results, since reverted)"
+  ],
+  "simservice_executor": "process",
+  "resources": {
+    "_data/resources/ieee_13.p": "sha256:e603d9be52dd204a39a658a78a331bbc35db055e827dec952910c8c54abc82db"
+  },
+  "platform": "Linux 6.8.0, x86_64",
+  "kafka": "confluentinc/cp-server, cp-schema-registry, cp-zookeeper 7.5.2 (docker-compose.yml)",
+  "python": "3.12.3",
+  "python_packages_note": "versions of /home/cori/Desktop/DaceDSX/.venv on 2026-12-03, presumably the environment used by the wrappers",
+  "python_packages": {
+    "pandapower": "3.1.2",
+    "pvlib": "0.16.1",
+    "liionpack": "0.4.0",
+    "pybamm": "25.1.1",
+    "numba": "not installed",
+    "numpy": "1.26.4",
+    "pandas": "2.3.3",
+    "scipy": "1.17.1",
+    "confluent-kafka": "2.15.1",
+    "fastavro": "1.13.0",
+    "openpyxl": "3.1.5",
+    "networkx": "3.7",
+    "owlready2": "0.51",
+    "PyYAML": "6.0.4"
+  },
+  "verified_identical_runs": [
+    "DaceDSX_Corinna feature/coupling-planner: pv_bat_ieee13_eot_more_pv_17 (2026-11-10)",
+    "DaceDSX_Corinna feature/coupling-planner: pv_bat_ieee13_eot_more_pv_19 (2026-11-13)"
+  ]
+}

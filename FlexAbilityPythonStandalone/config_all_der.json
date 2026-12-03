@@ -1,0 +1,84 @@
+{
+  "resources": [
+    {
+      "id": "B1",
+      "type": "stationary_battery",
+      "capacity_kwh": 100,
+      "soc_init": 0.5,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_max_kw": 30
+    },
+    {
+      "id": "EV1",
+      "type": "ev",
+      "capacity_kwh": 60,
+      "soc_init": 0.45,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_charge_max_kw": 11,
+      "p_discharge_max_kw": 11,
+      "availability_windows": [
+        {
+          "start_step": 0,
+          "end_step": 4
+        }
+      ],
+      "v2g_enabled": true
+    },
+    {
+      "id": "PV1",
+      "type": "pv",
+      "available_power_profile_kw": [
+        20,
+        30,
+        40,
+        25,
+        10,
+        0
+      ],
+      "max_curtailment_fraction": 1.0
+    },
+    {
+      "id": "H1",
+      "type": "household_load",
+      "base_load_profile_kw": [
+        4,
+        5,
+        5,
+        6,
+        5,
+        4
+      ],
+      "downward_flex_fraction": 0.2,
+      "upward_flex_fraction": 0.1
+    },
+    {
+      "id": "HP1",
+      "type": "heat_pump",
+      "baseline_power_profile_kw": [
+        6,
+        6,
+        4,
+        2,
+        5,
+        7
+      ],
+      "rated_power_kw": 10,
+      "downward_flex_fraction": 1.0,
+      "upward_flex_fraction": 0.5
+    }
+  ],
+  "simulation": {
+    "flexibility_horizon_h": 1,
+    "time_step_h": 1,
+    "aggregate_requests_kw": [
+      20,
+      -25,
+      30,
+      -15,
+      25,
+      40
+    ]
+  }
+}

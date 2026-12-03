@@ -1,0 +1,3 @@
+# Only required for visualization; simulation and tests use the standard library.
+# Version used to validate this release.
+matplotlib==3.10.8

@@ -13,7 +13,7 @@ class SubscribeTest(unittest.TestCase):
         consumer.subscribe(['a', 'b'])
         consumer.consumer.poll = MagicMock(side_effect=RuntimeError('broken'))
         with patch.object(sys.modules['KafkaConsumer'], 'AvroConsumerStrKey') as newConsumer:
-            consumer.poll(0.1)
+            self.assertIsNone(consumer.poll(0.1))
         newConsumer.return_value.subscribe.assert_called_once_with(['a', 'b'])
 
 
@@ -32,10 +32,12 @@ class ErrorHandlingTest(unittest.TestCase):
         consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
         msg = MagicMock()
         msg.error.return_value.fatal.return_value = True
+        msg.offset.return_value = 0
         consumer.consumer.poll = MagicMock(return_value=msg)
         with patch.object(consumer, '_restart') as restart:
             result = consumer.poll(0.1)
         self.assertIsNone(result)
+        msg.error.return_value.fatal.assert_called_once_with()
         restart.assert_called_once_with()
 
     def test_deserialization_error_does_not_restart_consumer(self):

@@ -1,6 +1,6 @@
 # Quickstart
 
-This guide is intended for **Ubuntu 22.04** (Jammy Jellyfish) or [**WSL 2**](https://learn.microsoft.com/en-us/windows/wsl/install).
+This guide is intended for **Ubuntu 22.04** (Jammy Jellyfish), **Ubuntu 24.04 LTS** (Noble Numbat) or [**WSL 2**](https://learn.microsoft.com/en-us/windows/wsl/install).
 
 ## Prerequisites
 

@@ -66,7 +66,7 @@ public class ScenarioInstanceExecutorTest {
 		assertFalse("scenario must not be acked", exec.instantiateScenario());
 
 		assertTrue(exec.threads.get("bad0").hasStartFailed());
-		ExecutorThread ok = exec.threads.get("ok0");
+		WrapperExecution ok = exec.threads.get("ok0");
 		ok.join(10000);
 		assertFalse("running instance was not terminated", ok.isAlive());
 	}
@@ -79,9 +79,22 @@ public class ScenarioInstanceExecutorTest {
 
 		assertFalse("scenario must not be acked", exec.instantiateScenario());
 
-		ExecutorThread ok = exec.threads.get("ok0");
+		WrapperExecution ok = exec.threads.get("ok0");
 		ok.join(10000);
 		assertFalse("running instance was not terminated", ok.isAlive());
+	}
+
+	@Test
+	public void launcherExceptionTerminatesPreviouslyStartedWrapper() throws Exception {
+		ExecutorThreadTest.fakeLauncher(root, "ok", "exec sleep 30\n");
+		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(scenario("ok0", "ok", "bad0", "bad"),
+			(sce, type, id) -> {
+				if (type.equals("bad")) throw new IllegalArgumentException("Unconfigured wrapper");
+				return new ExecutorThread(root.getPath(), Config.get(Config.LOG_DIR), type, id, sce);
+			});
+
+		assertFalse(exec.instantiateScenario());
+		assertFalse(exec.threads.get("ok0").isAlive());
 	}
 
 	@Test
@@ -91,7 +104,7 @@ public class ScenarioInstanceExecutorTest {
 		Scenario sce = scenario("ok0", "ok", "bad0", "bad", "none0", "missing");
 		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
 
-		exec.threads = exec.executeInstances(sce, false);
+		exec.executeInstances();
 		exec.run();
 
 		String status = exec.getTerminationStatus();
@@ -107,7 +120,7 @@ public class ScenarioInstanceExecutorTest {
 		Scenario sce = scenario("ok0", "ok", "ok1", "ok");
 		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
 
-		exec.threads = exec.executeInstances(sce, false);
+		exec.executeInstances();
 		exec.run();
 
 		assertEquals("sce was terminated.", exec.getTerminationStatus());
@@ -119,7 +132,7 @@ public class ScenarioInstanceExecutorTest {
 		ExecutorThreadTest.fakeLauncher(root, "bad", "exit 3\n");
 		Scenario sce = scenario("bad0", "bad");
 		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
-		exec.threads = exec.executeInstances(sce, false);
+		exec.executeInstances();
 		exec.run();
 		setStatic(ScenarioManager.class, "runningScenarioThreads", HashMap.class).put("sce", exec);
 

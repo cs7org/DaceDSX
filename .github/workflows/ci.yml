@@ -22,10 +22,10 @@ jobs:
           java-version: '11'
           cache: maven
       - name: JavaBaseWrapper (test + install, SimService depends on it)
-        run: mvn -B install
+        run: mvn -B -Daether.transport.http.retryHandler.count=5 install
         working-directory: JavaBaseWrapper
       - name: SimService
-        run: mvn -B test
+        run: mvn -B -Daether.transport.http.retryHandler.count=5 test
         working-directory: SimService
 
   python:

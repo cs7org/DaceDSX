@@ -63,6 +63,7 @@ public class SimulationService
 
 	public static void main( String[] args)
 	{
+		WrapperLauncher launcher = WrapperLauncher.configured();
 		logger.info("");
 		logger.info("");
 		logger.info("");		
@@ -106,7 +107,7 @@ public class SimulationService
 		
 //		publishDemoData();
 
-		Thread l = listenForRequests();
+		Thread l = listenForRequests(launcher);
 		//listenCtrl();
 		//listenStatus();
 		try{
@@ -134,6 +135,10 @@ public class SimulationService
 	}
 	
 	public static Thread listenForRequests() {
+		return listenForRequests(WrapperLauncher.configured());
+	}
+
+	private static Thread listenForRequests(WrapperLauncher launcher) {
 		Runnable r = new Runnable() {
 
 
@@ -160,7 +165,7 @@ public class SimulationService
 										continue;
 									}
 									logger.info("Received new request: " + scenario.toString());
-									int errorAdding = ScenarioManager.addScenarioRun(scenario, record.timestamp());
+									int errorAdding = ScenarioManager.addScenarioRun(scenario, record.timestamp(), launcher);
 
 									if(errorAdding == 0) {
 										publishStatus("Successfully added "+scenario.getScenarioID()+" to pool!");										

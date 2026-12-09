@@ -9,4 +9,4 @@ All communication is realized via a topic-based publish/subscribe paradigm on to
 
 This repository based of [DaceDS](https://github.com/guetlein/daceDS) from Moritz Gütlein. In this repository we will further develop DaceDSX to improve its initial state and to match the needs of the energy research community.
 In the future we will add more wrappers for simulators and new features. 
-The planned extensions can be found in this [publication](https://doi.org/10.5281/zenodo.15064826).
+The planned extensions can be found in this [publication](https://doi.org/10.5281/zenodo.15268434).

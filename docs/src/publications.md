@@ -2,7 +2,8 @@
 
 Main conceptual ideas can be found in the following publications:
 
-- Seiwerth, C., Halikulov, N., & German, R. (2025, März 21). Extending a Data-Centric Distributed Simulation Framework for the Energy Domain. 2. NFDI4Energy Conference, Karlsruhe. https://doi.org/10.5281/zenodo.15064826
+- C. Seiwerth, N. Halikulov, and R. German, "D 5.3.3.1 Extending a Data-Centric Distributed Simulation Framework for the Energy Domain", Zenodo, Apr. 2025. doi: 10.5281/zenodo.15268434.
+- C. Seiwerth, N. Halikulov, and R. German, "Extending a Data-Centric Distributed Simulation Framework for the Energy Domain", presented at the 2. NFDI4Energy Conference, Zenodo, Mar. 2025. doi: 10.5281/zenodo.15064826.
 - M. Gütlein and A. Djanatliev, "On-demand Simulation of Future Mobility Based on Apache Kafka," in Simulation and Modeling Methodologies, Technologies and Applications, ser. Lecture Notes in Networks and Systems, M. S. OBAIDAT, T. OREN, and F. D. RANGO, Eds. Cham: Springer International Publishing, 2022, pp. 18–41.
 - M. Gütlein, R. German , and A. Djanatliev, "Hide Your Model! Layer Abstractions for Data-Driven Co-Simulations," in 2021 Winter Simulation Conference (WSC). IEEE, Dec. 2021, pp. 1–12.
 - M. Gütlein, W. Baron, C. Renner, and A. Djanatliev, ``Performance Evaluation of HLA RTI Implementations," in 2020 IEEE/ACM 24th International Symposium on Distributed Simulation and Real Time Applications (DS-RT). IEEE, Sep. 2020, pp. 1–8.

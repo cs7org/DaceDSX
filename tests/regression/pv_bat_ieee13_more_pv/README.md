@@ -92,10 +92,23 @@ In that case, regenerate the reference deliberately and update this section.
 It has not yet been clarified which of these are intended (for example a deliberate coupling
 offset) and which are bugs.
 
-## Notes for a future automated comparison
+## Automated regression check
 
-- Compare numbers with a tolerance (for example relative 1e-6), since new versions of pandapower,
-  pvlib, PyBaMM or numpy can shift the last digits.
-- Compare columns and row counts exactly.
-- A run takes a little over 5 minutes and needs Kafka with the Schema Registry. It therefore fits
-  better into a separate end-to-end job than into the regular `pytest` run.
+Build both SimService JARs, start Kafka and Schema Registry on the default local ports,
+and keep that test broker dedicated to the regression worker. From the repository root,
+run the following with a Python 3.12 virtual environment active:
+
+```bash
+python -m pip install -r tests/regression/pv_bat_ieee13_more_pv/requirements.txt
+python tests/regression/pv_bat_ieee13_more_pv/run_regression.py
+```
+
+The runner creates a fresh scenario ID and waits for SimService to report that every
+wrapper has finished. It checks column names, row counts, IDs, labels, and timestamps
+exactly, including the order of duplicate PV timestamps. Measurements use a relative
+tolerance of `1e-6` and an absolute tolerance of `1e-8`. Logs and a copy of the results
+are kept under `SimService/target/pv-battery-regression/`.
+
+The **PV and battery regression** GitHub Actions workflow runs the same command for
+relevant pull requests and on manual dispatch. Failed runs upload the logs and any
+result files that were produced.

@@ -1,0 +1,13 @@
+confluent-kafka[avro,schemaregistry]==2.15.1
+fastavro==1.13.0
+liionpack==0.4.0
+networkx==3.7
+numpy==1.26.4
+openpyxl==3.1.5
+owlready2==0.51
+pandapower==3.1.2
+pandas==2.3.3
+pvlib==0.16.1
+pybamm==25.1.1
+PyYAML==6.0.4
+scipy==1.17.1

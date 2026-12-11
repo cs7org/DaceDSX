@@ -92,7 +92,8 @@ public class ExecutorThread extends Thread{
 	}
 
 	public void terminate() {
-		if(proc == null || !running) return;
+		//a process that already exited keeps its own exit value as the cause
+		if(proc == null || !running || !proc.isAlive()) return;
 		terminated = true;
 		proc.destroy();
 		try {

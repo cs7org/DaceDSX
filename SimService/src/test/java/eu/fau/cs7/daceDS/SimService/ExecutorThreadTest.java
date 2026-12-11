@@ -79,4 +79,19 @@ public class ExecutorThreadTest {
 
 		assertFalse("process survived terminate()", t.isAlive());
 	}
+
+	@Test
+	public void terminateDoesNotClaimProcessThatAlreadyExited() throws Exception {
+		File root = tmp.newFolder("root");
+		fakeLauncher(root, "sim", "exit 3\n");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "sim", "sim0", scenario("sce"));
+		t.start();
+		t.join(10000);
+		t.running = true; // as seen by terminate() between process exit and run() noticing it
+
+		t.terminate();
+
+		assertFalse("own failure was attributed to terminate()", t.wasTerminated());
+		assertEquals(3, t.getExitVal());
+	}
 }

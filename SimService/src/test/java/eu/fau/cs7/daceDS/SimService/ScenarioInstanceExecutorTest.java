@@ -92,6 +92,7 @@ public class ScenarioInstanceExecutorTest {
 		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
 		exec.threads = exec.executeInstances(sce, false);
 		ExecutorThread ok = exec.threads.get("ok0");
+		for (int i = 0; i < 500 && ok.getPID() < 0; i++) Thread.sleep(10);
 
 		try {
 			exec.start();

@@ -79,7 +79,10 @@ public class ScenarioInstanceExecutor extends Thread{
 			}
 		}
 		terminationStatus = describeTermination();
-		threads.clear();
+		//kill() from another thread may still iterate
+		synchronized(this) {
+			threads.clear();
+		}
 
 		logger.info("ScenarioRunnerThread is exiting for " + scenarioID);
 	}

@@ -1,6 +1,7 @@
 import sys
+import threading
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import kafka_stub  # noqa: F401  must precede the wrapper imports
 from KafkaConsumer import KafkaConsumer
@@ -22,7 +23,7 @@ class BackgroundListeningTest(unittest.TestCase):
         consumer.consumer.close = MagicMock()
         first = MagicMock()
         second = MagicMock()
-        consumer.poll = MagicMock(side_effect=[first, second])
+        consumer.poll = MagicMock(side_effect=[first, None, second])
         received = []
 
         def callback(msg):
@@ -32,9 +33,11 @@ class BackgroundListeningTest(unittest.TestCase):
             consumer.running = False
 
         consumer.cb = callback
-        with patch('KafkaConsumer.traceback.print_exc'):
+        with patch('KafkaConsumer.traceback.print_exc') as print_exc:
             consumer.run()
         self.assertEqual(received, [first, second])
+        self.assertEqual(consumer.poll.call_args_list, [call(1), call(1), call(1)])
+        print_exc.assert_called_once_with()
         consumer.consumer.close.assert_called_once_with()
 
     def test_stop_without_background_thread_closes_consumer(self):
@@ -45,36 +48,77 @@ class BackgroundListeningTest(unittest.TestCase):
         self.assertFalse(consumer.running)
         consumer.consumer.close.assert_called_once_with()
 
-    def test_stop_from_external_thread_joins_listener(self):
+    def test_listen_in_background_and_stop_from_external_thread(self):
         consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
-        consumer.consumer.close = MagicMock()
-        listener = MagicMock()
-        listener.is_alive.return_value = True
-        consumer.th = listener
-        consumer.stop()
-        self.assertFalse(consumer.running)
-        listener.join.assert_called_once_with()
-        consumer.consumer.close.assert_not_called()
+        in_poll = threading.Event()
+        release_poll = threading.Event()
+        close_threads = []
+        joined = False
+
+        def fake_poll(timeout):
+            in_poll.set()
+            release_poll.wait(timeout=2.0)
+            return None
+
+        consumer.poll = fake_poll
+        consumer.consumer.close = MagicMock(
+            side_effect=lambda: close_threads.append(threading.current_thread())
+        )
+
+        consumer.listenInBG()
+        self.assertIsInstance(consumer.th, threading.Thread)
+        real_join = consumer.th.join
+        try:
+            self.assertTrue(in_poll.wait(timeout=2.0))
+
+            def join_and_release():
+                nonlocal joined
+                joined = True
+                self.assertFalse(consumer.running)
+                release_poll.set()
+                real_join(timeout=2.0)
+
+            consumer.th.join = join_and_release
+            consumer.stop()
+            self.assertTrue(joined)
+            self.assertFalse(consumer.running)
+            self.assertFalse(consumer.th.is_alive())
+            self.assertEqual(close_threads, [consumer.th])
+        finally:
+            release_poll.set()
+            if consumer.th.is_alive():
+                consumer.running = False
+                real_join(timeout=2.0)
 
     def test_stop_from_listener_thread_skips_join(self):
         consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
-        consumer.consumer.close = MagicMock()
-        listener = MagicMock()
-        listener.is_alive.return_value = True
-        consumer.th = listener
-        with patch('KafkaConsumer.threading.current_thread', return_value=listener):
-            consumer.stop()
-        self.assertFalse(consumer.running)
-        listener.join.assert_not_called()
-        consumer.consumer.close.assert_not_called()
+        msg = MagicMock()
+        consumer.poll = MagicMock(side_effect=[msg])
+        callback_errors = []
+        closed_during_callback = []
+        close_threads = []
 
-    def test_listen_in_background_starts_listener_thread(self):
-        consumer = KafkaConsumer('broker', 'registry', ['grid.power'], 'id')
-        with patch('KafkaConsumer.threading.Thread') as thread_class:
-            consumer.listenInBG()
-        thread_class.assert_called_once_with(target=consumer.run)
-        self.assertIs(consumer.th, thread_class.return_value)
-        thread_class.return_value.start.assert_called_once_with()
+        def callback(received):
+            try:
+                consumer.stop()
+            except Exception as exc:
+                callback_errors.append(exc)
+            closed_during_callback.append(consumer.consumer.close.called)
+
+        consumer.cb = callback
+        consumer.consumer.close = MagicMock(
+            side_effect=lambda: close_threads.append(threading.current_thread())
+        )
+
+        consumer.listenInBG()
+        consumer.th.join(timeout=2.0)
+
+        self.assertFalse(consumer.th.is_alive())
+        self.assertFalse(consumer.running)
+        self.assertEqual(callback_errors, [])
+        self.assertEqual(closed_during_callback, [False])
+        self.assertEqual(close_threads, [consumer.th])
+
 
 if __name__ == '__main__':
     unittest.main()

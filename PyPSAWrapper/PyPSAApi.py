@@ -43,6 +43,9 @@ from ResultDir import result_dir
 # boundary values at the copy buses count as unchanged below this difference (pu, MW, MVAr)
 COUPLING_TOL = 1e-6
 COUPLING_MAX_ITERATIONS = 50
+# a power flow counts as failed above this residual (pypsa's default x_tol); step() asks for less,
+# a solve that stops short of that is still used
+PF_ABORT_TOL = 1e-6
 
 
 class PyPSAAPI(object):
@@ -126,7 +129,10 @@ class PyPSAAPI(object):
         pass
 
     def step(self, step):
-        return self.network.pf(snapshots=self.network.snapshots[step], x_tol=1e-11)
+        result = self.network.pf(snapshots=self.network.snapshots[step], x_tol=1e-11)
+        if not (result["error"].to_numpy() <= PF_ABORT_TOL).all():
+            raise RuntimeError(f"power flow did not converge at step {step}")
+        return result
 
     ##################
     ### process the last simulation step. mainly check if vehicles are going to be sent out

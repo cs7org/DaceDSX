@@ -39,6 +39,7 @@ public class ExecutorThread extends Thread{
 	boolean running = false;
 	boolean startFailed = false;
 	volatile boolean terminated = false;
+	private final Object startLock = new Object();
 	int exitVal = -1;
 
 	Logger logger = Logger.getLogger(ExecutorThread.class.getName());
@@ -75,7 +76,14 @@ public class ExecutorThread extends Thread{
 			running = true;
 			//child output is never read, so send it to a file instead of a pipe that fills up
 			Files.createDirectories(logFile.getParentFile().toPath());
-			proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+			synchronized(startLock) {
+				//terminate() came first: nothing to start
+				if(terminated) {
+					running = false;
+					return;
+				}
+				proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+			}
 			pid = proc.pid();
 			
 			exitVal = proc.waitFor();
@@ -92,8 +100,15 @@ public class ExecutorThread extends Thread{
 	}
 
 	public void terminate() {
+		synchronized(startLock) {
+			//not started yet: run() must not start the process anymore
+			if(proc == null) {
+				terminated = true;
+				return;
+			}
+		}
 		//a process that already exited keeps its own exit value as the cause
-		if(proc == null || !running || !proc.isAlive()) return;
+		if(!running || !proc.isAlive()) return;
 		terminated = true;
 		proc.destroy();
 		try {

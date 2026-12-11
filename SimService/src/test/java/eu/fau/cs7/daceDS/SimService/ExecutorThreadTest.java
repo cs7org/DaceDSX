@@ -81,6 +81,22 @@ public class ExecutorThreadTest {
 	}
 
 	@Test
+	public void terminateBeforeProcessStartPreventsStart() throws Exception {
+		File root = tmp.newFolder("root");
+		File started = new File(root, "started");
+		fakeLauncher(root, "sim", "touch \"" + started + "\"\n");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "sim", "sim0", scenario("sce"));
+
+		t.terminate();
+		t.start();
+		t.join(10000);
+
+		assertFalse("process was started after terminate()", started.exists());
+		assertTrue(t.wasTerminated());
+		assertFalse(t.isRunning());
+	}
+
+	@Test
 	public void terminateDoesNotClaimProcessThatAlreadyExited() throws Exception {
 		File root = tmp.newFolder("root");
 		fakeLauncher(root, "sim", "exit 3\n");

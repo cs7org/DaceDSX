@@ -70,7 +70,7 @@ class pandapowerAPI(object):
         self.step_length = step_length  # Timestep in sec
         self.simulation_time = simulationEnd * step_length  # simulation time in sec
         self.network_path = network_path
-        self.parameters = parameters
+        self.parameters = parameters or {}
         self.n_steps = simulationEnd
 
         self.load_profile = None
@@ -222,11 +222,10 @@ class pandapowerAPI(object):
             self.buses_at_cut = responsibility
         else:
             print("PARAMETERS", self.parameters)
-            try:
-                self.buses_at_cut = self.parameters["copy_buses"].split(", ")
+            self.buses_at_cut = [bus.strip() for bus in self.parameters.get("copy_buses", "").split(",")
+                                 if bus.strip()]
+            if self.buses_at_cut:
                 self.create_interface()
-            except:
-                print("No copy buses given")
         topics_to_create = []
         for bus in self.to_observe:
             topics_to_create.append(self.get_topic(bus))

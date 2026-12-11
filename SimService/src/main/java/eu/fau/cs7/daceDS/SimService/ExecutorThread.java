@@ -38,6 +38,7 @@ public class ExecutorThread extends Thread{
 	long pid = -1;
 	boolean running = false;
 	boolean startFailed = false;
+	volatile boolean terminated = false;
 	int exitVal = -1;
 
 	Logger logger = Logger.getLogger(ExecutorThread.class.getName());
@@ -92,6 +93,7 @@ public class ExecutorThread extends Thread{
 
 	public void terminate() {
 		if(proc == null || !running) return;
+		terminated = true;
 		proc.destroy();
 		try {
 			if(proc.waitFor(5, TimeUnit.SECONDS)) return;
@@ -110,6 +112,9 @@ public class ExecutorThread extends Thread{
 	}
 	public boolean hasStartFailed(){
 		return startFailed;
+	}
+	public boolean wasTerminated(){
+		return terminated;
 	}
 	public boolean isRunning(){
 		return running;

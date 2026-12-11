@@ -40,6 +40,7 @@ public class ScenarioInstanceExecutor extends Thread{
 	private boolean done = false;
 	private long startTime = -1;
 	private String terminationStatus;
+	private static final long POLL_MS = 100;
 	
 	//Each thread executes one instance and hold its status
 	HashMap<String, ExecutorThread> threads;
@@ -61,9 +62,18 @@ public class ScenarioInstanceExecutor extends Thread{
 		
 		
 		//todo: and now wait or terminate this thread?
-		for(Thread t : threads.values()) {
+		boolean aborted = false;
+		while(threads.values().stream().anyMatch(Thread::isAlive)) {
+			/* An instance that failed on its own is fatal for the whole scenario */
+			for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
+				ExecutorThread t = entry.getValue();
+				if(aborted || t.isAlive() || failure(t) == null) continue;
+				logger.error(entry.getKey() + " failed (" + failure(t) + ") --> terminating all instances of " + scenarioID);
+				kill();
+				aborted = true;
+			}
 			try {
-				t.join();
+				Thread.sleep(POLL_MS);
 			} catch (InterruptedException e) {
 				logger.error(e.getLocalizedMessage());
 			}
@@ -74,13 +84,19 @@ public class ScenarioInstanceExecutor extends Thread{
 		logger.info("ScenarioRunnerThread is exiting for " + scenarioID);
 	}
 
+	/** Why a finished instance failed on its own, or null if it succeeded or was terminated by us. */
+	private static String failure(ExecutorThread t) {
+		if(t.hasStartFailed()) return "start failed";
+		if(t.wasTerminated() || t.getExitVal() == 0) return null;
+		return "exit " + t.getExitVal();
+	}
+
 	/** Status line for the end of the scenario, naming instances that failed to start or exited non-zero. */
 	private String describeTermination() {
 		StringJoiner failed = new StringJoiner(", ");
 		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
-			ExecutorThread t = entry.getValue();
-			if(t.hasStartFailed()) failed.add(entry.getKey() + " (start failed)");
-			else if(t.getExitVal() != 0) failed.add(entry.getKey() + " (exit " + t.getExitVal() + ")");
+			String failure = failure(entry.getValue());
+			if(failure != null) failed.add(entry.getKey() + " (" + failure + ")");
 		}
 		if(failed.length() == 0) return scenarioID + " was terminated.";
 		return scenarioID + " was terminated. Failed instances: " + failed;
@@ -171,7 +187,7 @@ public class ScenarioInstanceExecutor extends Thread{
 		return System.currentTimeMillis() - startTime;
 	}
 	
-	public void kill() {
+	public synchronized void kill() {
 		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
 			ExecutorThread et = entry.getValue();
 			if (et == null)

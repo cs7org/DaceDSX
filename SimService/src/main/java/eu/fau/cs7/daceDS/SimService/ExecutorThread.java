@@ -35,12 +35,13 @@ public class ExecutorThread extends Thread{
 	String type;
 	String id;
 	Process proc = null;
-	long pid = -1;
-	boolean running = false;
-	boolean startFailed = false;
+	//read by other threads while this one runs
+	volatile long pid = -1;
+	volatile boolean running = false;
+	volatile boolean startFailed = false;
 	volatile boolean terminated = false;
 	private final Object startLock = new Object();
-	int exitVal = -1;
+	volatile int exitVal = -1;
 
 	Logger logger = Logger.getLogger(ExecutorThread.class.getName());
 	
@@ -73,16 +74,18 @@ public class ExecutorThread extends Thread{
 	public void run() {
 		logger.info("Callstring is: " + callCmd);
 		try {
-			running = true;
-			//child output is never read, so send it to a file instead of a pipe that fills up
-			Files.createDirectories(logFile.getParentFile().toPath());
 			synchronized(startLock) {
 				//terminate() came first: nothing to start
-				if(terminated) {
-					running = false;
-					return;
+				if(terminated) return;
+				running = true;
+				try {
+					//child output is never read, so send it to a file instead of a pipe that fills up
+					Files.createDirectories(logFile.getParentFile().toPath());
+					proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+				} catch (IOException e) {
+					startFailed = true;
+					throw e;
 				}
-				proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
 			}
 			pid = proc.pid();
 			
@@ -91,8 +94,7 @@ public class ExecutorThread extends Thread{
 			running = false;
 			logger.info(id + ": Exit value: " + exitVal);
 		} catch (IOException | InterruptedException e) {
-			if(proc == null) startFailed = true;
-			else proc.destroyForcibly();
+			if(proc != null) proc.destroyForcibly();
 			logger.error(callCmd + " --> Process exception: " + e.getLocalizedMessage());
 			running = false;
 		}
@@ -103,7 +105,7 @@ public class ExecutorThread extends Thread{
 		synchronized(startLock) {
 			//not started yet: run() must not start the process anymore
 			if(proc == null) {
-				terminated = true;
+				if(!startFailed) terminated = true;
 				return;
 			}
 		}

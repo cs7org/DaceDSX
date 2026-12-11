@@ -97,6 +97,34 @@ public class ExecutorThreadTest {
 	}
 
 	@Test
+	public void terminateBeforeProcessStartIsNotAStartFailure() throws Exception {
+		File root = tmp.newFolder("root");
+		fakeLauncher(root, "sim", "exit 0\n");
+		File notADir = tmp.newFile("blocker"); // log dir below a file cannot be created
+		ExecutorThread t = new ExecutorThread(root.getPath(), notADir.getPath(), "sim", "sim0", scenario("sce"));
+
+		t.terminate();
+		t.start();
+		t.join(10000);
+
+		assertFalse("terminated instance was reported as start failure", t.hasStartFailed());
+		assertTrue(t.wasTerminated());
+	}
+
+	@Test
+	public void terminateDoesNotClaimStartFailure() throws Exception {
+		File root = tmp.newFolder("root");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "missing", "sim0", scenario("sce"));
+		t.start();
+		t.join(10000);
+
+		t.terminate();
+
+		assertTrue(t.hasStartFailed());
+		assertFalse("start failure was attributed to terminate()", t.wasTerminated());
+	}
+
+	@Test
 	public void terminateDoesNotClaimProcessThatAlreadyExited() throws Exception {
 		File root = tmp.newFolder("root");
 		fakeLauncher(root, "sim", "exit 3\n");

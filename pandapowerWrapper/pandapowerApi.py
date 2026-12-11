@@ -291,15 +291,9 @@ class pandapowerAPI(object):
     def step(self, step):
         print("____step____", flush=True)
         if self.three_phase:
-            try:
-                pp.runpp_3ph(self.network)
-            except Exception as e:
-                print(f"Powerflow failed at step {step}: {e}")
+            pp.runpp_3ph(self.network)
         else:
-            try:
-                pp.runpp(self.network)
-            except Exception as e:
-                print(f"Powerflow failed at step {step}: {e}")
+            pp.runpp(self.network)
 
     def interface_sgen_name(self, bus):
         """Name of the sgen create_interface puts at a copy bus (bus = bus index)"""

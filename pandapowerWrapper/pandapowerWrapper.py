@@ -268,6 +268,7 @@ class pandapowerWrapper():
                 except Exception as e:
                     print("step catched exception ")
                     print(e)
+                    raise
                 # 4. process
 
                 try:
@@ -281,6 +282,7 @@ class pandapowerWrapper():
                 except Exception as e:
                     print("postStep catched exception ")
                     print(e)
+                    raise
                 iteration = iteration + 1
 
             self.klog("finished")
@@ -289,15 +291,19 @@ class pandapowerWrapper():
             print("main loop catched exception - vvvvvvvv")
             print(e)
             print("main loop catched exception - ^^^^^^^")
+            self.klog("failed")
+            raise
 
         finally:
-            if self.api is not None:
-                self.api.write_results()
-                self.api.destroy()
-            if self.consumer is not None:
-                self.consumer.stop()
-            if self.timeSync is not None:
-                self.timeSync.leaveTiming()
+            try:
+                if self.api is not None:
+                    self.api.write_results()
+                    self.api.destroy()
+            finally:
+                if self.consumer is not None:
+                    self.consumer.stop()
+                if self.timeSync is not None:
+                    self.timeSync.leaveTiming()
 def main():
     if len(sys.argv) > 2:
         scenarioID, instanceID = sys.argv[1], sys.argv[2]

@@ -191,11 +191,19 @@ public class ScenarioInstanceExecutor extends Thread{
 	}
 	
 	public synchronized void kill() {
+		/* SIGTERM to all first, so that none keeps running while another one is waited for */
 		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
 			ExecutorThread et = entry.getValue();
 			if (et == null)
 				continue;	
-			et.terminate();
+			et.requestTermination();
+		}
+		long deadline = System.currentTimeMillis() + ExecutorThread.TERMINATE_WAIT_MS;
+		for(Entry<String, ExecutorThread> entry : threads.entrySet()) {
+			ExecutorThread et = entry.getValue();
+			if (et == null)
+				continue;	
+			et.awaitTermination(deadline - System.currentTimeMillis());
 		}
 
 		done = true;

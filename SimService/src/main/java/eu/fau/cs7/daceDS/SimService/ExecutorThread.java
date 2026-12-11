@@ -41,6 +41,7 @@ public class ExecutorThread extends Thread{
 	volatile boolean startFailed = false;
 	volatile boolean terminated = false;
 	private final Object startLock = new Object();
+	static final long TERMINATE_WAIT_MS = 5000;
 	volatile int exitVal = -1;
 
 	Logger logger = Logger.getLogger(ExecutorThread.class.getName());
@@ -102,6 +103,12 @@ public class ExecutorThread extends Thread{
 	}
 
 	public void terminate() {
+		requestTermination();
+		awaitTermination(TERMINATE_WAIT_MS);
+	}
+
+	/** Sends SIGTERM, or keeps a process that does not exist yet from being started. */
+	public void requestTermination() {
 		synchronized(startLock) {
 			//not started yet: run() must not start the process anymore
 			if(proc == null) {
@@ -113,13 +120,22 @@ public class ExecutorThread extends Thread{
 		if(!running || !proc.isAlive()) return;
 		terminated = true;
 		proc.destroy();
+	}
+
+	/** Gives the process up to waitMs to exit and kills it after that. */
+	public void awaitTermination(long waitMs) {
+		Process p;
+		synchronized(startLock) {
+			p = proc;
+		}
+		if(p == null) return;
 		try {
-			if(proc.waitFor(5, TimeUnit.SECONDS)) return;
+			if(p.waitFor(waitMs, TimeUnit.MILLISECONDS)) return;
 		} catch (InterruptedException e) {
 			logger.error(e.getLocalizedMessage());
 		}
 		logger.warn(id + ": did not exit after SIGTERM, killing");
-		proc.destroyForcibly();
+		p.destroyForcibly();
 	}
 	
 	public long getPID(){

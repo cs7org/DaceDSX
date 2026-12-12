@@ -35,10 +35,14 @@ public class ExecutorThread extends Thread{
 	String type;
 	String id;
 	Process proc = null;
-	long pid = -1;
-	boolean running = false;
-	boolean startFailed = false;
-	int exitVal = -1;
+	//read by other threads while this one runs
+	volatile long pid = -1;
+	volatile boolean running = false;
+	volatile boolean startFailed = false;
+	volatile boolean terminated = false;
+	private final Object startLock = new Object();
+	static final long TERMINATE_WAIT_MS = 5000;
+	volatile int exitVal = -1;
 
 	Logger logger = Logger.getLogger(ExecutorThread.class.getName());
 	
@@ -71,10 +75,19 @@ public class ExecutorThread extends Thread{
 	public void run() {
 		logger.info("Callstring is: " + callCmd);
 		try {
-			running = true;
-			//child output is never read, so send it to a file instead of a pipe that fills up
-			Files.createDirectories(logFile.getParentFile().toPath());
-			proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+			synchronized(startLock) {
+				//terminate() came first: nothing to start
+				if(terminated) return;
+				try {
+					//child output is never read, so send it to a file instead of a pipe that fills up
+					Files.createDirectories(logFile.getParentFile().toPath());
+					proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+					running = true;
+				} catch (IOException e) {
+					startFailed = true;
+					throw e;
+				}
+			}
 			pid = proc.pid();
 			
 			exitVal = proc.waitFor();
@@ -82,8 +95,7 @@ public class ExecutorThread extends Thread{
 			running = false;
 			logger.info(id + ": Exit value: " + exitVal);
 		} catch (IOException | InterruptedException e) {
-			if(proc == null) startFailed = true;
-			else proc.destroyForcibly();
+			if(proc != null) proc.destroyForcibly();
 			logger.error(callCmd + " --> Process exception: " + e.getLocalizedMessage());
 			running = false;
 		}
@@ -91,15 +103,40 @@ public class ExecutorThread extends Thread{
 	}
 
 	public void terminate() {
-		if(proc == null || !running) return;
+		requestTermination();
+		awaitTermination(TERMINATE_WAIT_MS);
+	}
+
+	/** Sends SIGTERM, or keeps a process that does not exist yet from being started. */
+	void requestTermination() {
+		synchronized(startLock) {
+			//not started yet: run() must not start the process anymore
+			if(proc == null) {
+				if(!startFailed) terminated = true;
+				return;
+			}
+		}
+		//a process that already exited keeps its own exit value as the cause
+		if(!running || !proc.isAlive()) return;
+		terminated = true;
 		proc.destroy();
+	}
+
+	/** Gives a process that was asked to terminate up to waitMs to exit and kills it after that. */
+	void awaitTermination(long waitMs) {
+		if(!terminated) return;
+		Process p;
+		synchronized(startLock) {
+			p = proc;
+		}
+		if(p == null) return;
 		try {
-			if(proc.waitFor(5, TimeUnit.SECONDS)) return;
+			if(p.waitFor(waitMs, TimeUnit.MILLISECONDS)) return;
 		} catch (InterruptedException e) {
 			logger.error(e.getLocalizedMessage());
 		}
 		logger.warn(id + ": did not exit after SIGTERM, killing");
-		proc.destroyForcibly();
+		p.destroyForcibly();
 	}
 	
 	public long getPID(){
@@ -110,6 +147,9 @@ public class ExecutorThread extends Thread{
 	}
 	public boolean hasStartFailed(){
 		return startFailed;
+	}
+	public boolean wasTerminated(){
+		return terminated;
 	}
 	public boolean isRunning(){
 		return running;

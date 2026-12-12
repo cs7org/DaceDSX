@@ -79,4 +79,81 @@ public class ExecutorThreadTest {
 
 		assertFalse("process survived terminate()", t.isAlive());
 	}
+
+	@Test
+	public void awaitTerminationLeavesUnsignalledProcessAlone() throws Exception {
+		File root = tmp.newFolder("root");
+		fakeLauncher(root, "sim", "exec sleep 20\n");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "sim", "sim0", scenario("sce"));
+		t.start();
+		for (int i = 0; i < 500 && t.getPID() < 0; i++) Thread.sleep(10);
+
+		try {
+			t.awaitTermination(100);
+			t.join(1000);
+
+			assertTrue("process was killed without a termination request", t.isAlive());
+		} finally {
+			t.terminate();
+		}
+	}
+
+	@Test
+	public void terminateBeforeProcessStartPreventsStart() throws Exception {
+		File root = tmp.newFolder("root");
+		File started = new File(root, "started");
+		fakeLauncher(root, "sim", "touch \"" + started + "\"\n");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "sim", "sim0", scenario("sce"));
+
+		t.terminate();
+		t.start();
+		t.join(10000);
+
+		assertFalse("process was started after terminate()", started.exists());
+		assertTrue(t.wasTerminated());
+		assertFalse(t.isRunning());
+	}
+
+	@Test
+	public void terminateBeforeProcessStartIsNotAStartFailure() throws Exception {
+		File root = tmp.newFolder("root");
+		fakeLauncher(root, "sim", "exit 0\n");
+		File notADir = tmp.newFile("blocker"); // log dir below a file cannot be created
+		ExecutorThread t = new ExecutorThread(root.getPath(), notADir.getPath(), "sim", "sim0", scenario("sce"));
+
+		t.terminate();
+		t.start();
+		t.join(10000);
+
+		assertFalse("terminated instance was reported as start failure", t.hasStartFailed());
+		assertTrue(t.wasTerminated());
+	}
+
+	@Test
+	public void terminateDoesNotClaimStartFailure() throws Exception {
+		File root = tmp.newFolder("root");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "missing", "sim0", scenario("sce"));
+		t.start();
+		t.join(10000);
+
+		t.terminate();
+
+		assertTrue(t.hasStartFailed());
+		assertFalse("start failure was attributed to terminate()", t.wasTerminated());
+	}
+
+	@Test
+	public void terminateDoesNotClaimProcessThatAlreadyExited() throws Exception {
+		File root = tmp.newFolder("root");
+		fakeLauncher(root, "sim", "exit 3\n");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "sim", "sim0", scenario("sce"));
+		t.start();
+		t.join(10000);
+		t.running = true; // as seen by terminate() between process exit and run() noticing it
+
+		t.terminate();
+
+		assertFalse("own failure was attributed to terminate()", t.wasTerminated());
+		assertEquals(3, t.getExitVal());
+	}
 }

@@ -1,5 +1,6 @@
 import unittest
-from unittest.mock import MagicMock, call
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, call, patch
 
 import kafka_stub  # noqa: F401
 from KafkaProducer import KafkaProducer
@@ -14,7 +15,6 @@ class ProducerDeliveryTest(unittest.TestCase):
         producer = KafkaProducer('broker', 'registry', 'me', useAvro=False, deliveryTimeout=1.0)
         producer.on_sent = sync.notifiyAboutSentMessage
         underlying = producer.producer
-
         underlying.produce = MagicMock(side_effect=lambda **kw: kw['on_delivery'](None, MagicMock()))
         underlying.flush = MagicMock(return_value=0)
         producer.produce('grid.power', {'value': 100})
@@ -27,14 +27,11 @@ class ProducerDeliveryTest(unittest.TestCase):
     def test_pending_delivery_does_not_notify_timesync(self):
         producer = KafkaProducer('broker', 'registry', 'me', useAvro=False, deliveryTimeout=1.0)
         producer.on_sent = MagicMock()
-
         underlying = producer.producer
         underlying.produce = MagicMock()
         underlying.flush = MagicMock(return_value=1)
-
         with self.assertRaisesRegex(RuntimeError, 'Kafka delivery failed'):
             producer.produce('grid.power', {'value': 100})
-
         underlying.produce.assert_called_once()
         underlying.flush.assert_called_once_with(1.0)
         producer.on_sent.assert_not_called()
@@ -53,6 +50,34 @@ class ProducerDeliveryTest(unittest.TestCase):
         self.assertEqual(getMsgTime(received), 150)
         self.assertEqual(getMsgSender(received), 'A')
 
+
+class ProducerTopicTest(unittest.TestCase):
+
+    def setUp(self):
+        with patch('KafkaProducer.AdminClient') as admin_client:
+            self.producer = KafkaProducer('broker', 'registry', 'me', useAvro=False)
+        self.admin = admin_client.return_value
+
+    def test_create_topics_skips_existing_topic_and_waits_for_new_topic(self):
+        self.admin.list_topics.return_value.topics = {'grid.power': SimpleNamespace(topic='grid.power')}
+        future = Mock()
+        self.admin.create_topics.return_value = {'grid.voltage': future}
+        with patch('KafkaProducer.NewTopic') as new_topic:
+            self.producer.create_topics(['grid.power', 'grid.voltage'])
+        new_topic.assert_called_once_with('grid.voltage', 1, 1)
+        self.admin.create_topics.assert_called_once_with([new_topic.return_value])
+        future.result.assert_called_once_with()
+
+    def test_create_topics_waits_for_remaining_future_after_failure(self):
+        self.admin.list_topics.return_value.topics = {}
+        failed_future = Mock()
+        failed_future.result.side_effect = RuntimeError('creation failed')
+        remaining_future = Mock()
+        self.admin.create_topics.return_value = {'grid.power': failed_future, 'grid.voltage': remaining_future}
+        with patch('KafkaProducer.NewTopic'):
+            self.producer.create_topics(['grid.power', 'grid.voltage'])
+        failed_future.result.assert_called_once_with()
+        remaining_future.result.assert_called_once_with()
 
 if __name__ == '__main__':
     unittest.main()

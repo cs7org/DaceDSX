@@ -78,11 +78,11 @@ public class ExecutorThread extends Thread{
 			synchronized(startLock) {
 				//terminate() came first: nothing to start
 				if(terminated) return;
-				running = true;
 				try {
 					//child output is never read, so send it to a file instead of a pipe that fills up
 					Files.createDirectories(logFile.getParentFile().toPath());
 					proc = new ProcessBuilder(callCmd).redirectErrorStream(true).redirectOutput(logFile).start();
+					running = true;
 				} catch (IOException e) {
 					startFailed = true;
 					throw e;
@@ -108,7 +108,7 @@ public class ExecutorThread extends Thread{
 	}
 
 	/** Sends SIGTERM, or keeps a process that does not exist yet from being started. */
-	public void requestTermination() {
+	void requestTermination() {
 		synchronized(startLock) {
 			//not started yet: run() must not start the process anymore
 			if(proc == null) {
@@ -122,8 +122,9 @@ public class ExecutorThread extends Thread{
 		proc.destroy();
 	}
 
-	/** Gives the process up to waitMs to exit and kills it after that. */
-	public void awaitTermination(long waitMs) {
+	/** Gives a process that was asked to terminate up to waitMs to exit and kills it after that. */
+	void awaitTermination(long waitMs) {
+		if(!terminated) return;
 		Process p;
 		synchronized(startLock) {
 			p = proc;

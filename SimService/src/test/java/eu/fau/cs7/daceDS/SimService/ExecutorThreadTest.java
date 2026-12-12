@@ -81,6 +81,24 @@ public class ExecutorThreadTest {
 	}
 
 	@Test
+	public void awaitTerminationLeavesUnsignalledProcessAlone() throws Exception {
+		File root = tmp.newFolder("root");
+		fakeLauncher(root, "sim", "exec sleep 20\n");
+		ExecutorThread t = new ExecutorThread(root.getPath(), tmp.newFolder("logs").getPath(), "sim", "sim0", scenario("sce"));
+		t.start();
+		for (int i = 0; i < 500 && t.getPID() < 0; i++) Thread.sleep(10);
+
+		try {
+			t.awaitTermination(100);
+			t.join(1000);
+
+			assertTrue("process was killed without a termination request", t.isAlive());
+		} finally {
+			t.terminate();
+		}
+	}
+
+	@Test
 	public void terminateBeforeProcessStartPreventsStart() throws Exception {
 		File root = tmp.newFolder("root");
 		File started = new File(root, "started");

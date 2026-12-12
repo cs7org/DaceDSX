@@ -87,13 +87,12 @@ public class ScenarioInstanceExecutorTest {
 	@Test
 	public void killSignalsAllInstancesBeforeWaitingForAny() throws Exception {
 		// notes SIGTERM in term.<instanceID> and keeps running
-		ExecutorThreadTest.fakeLauncher(root, "stubborn", "trap 'touch \"" + root + "/term.$2\"' TERM\nwhile true; do sleep 0.1; done\n");
+		ExecutorThreadTest.fakeLauncher(root, "stubborn", "trap 'touch \"" + root + "/term.$2\"' TERM\ntouch \"" + root + "/ready.$2\"\nwhile true; do sleep 0.1; done\n");
 		Scenario sce = scenario("a0", "stubborn", "b0", "stubborn");
 		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
 		exec.threads = exec.executeInstances(sce, false);
 		List<ExecutorThread> instances = new ArrayList<>(exec.threads.values());
-		for (ExecutorThread t : instances) for (int i = 0; i < 500 && t.getPID() < 0; i++) Thread.sleep(10);
-		Thread.sleep(300); // let bash install the trap
+		for (int i = 0; i < 500 && !(new File(root, "ready.a0").exists() && new File(root, "ready.b0").exists()); i++) Thread.sleep(10);
 		File a = new File(root, "term.a0"), b = new File(root, "term.b0");
 
 		Thread killer = new Thread(exec::kill);
@@ -145,6 +144,7 @@ public class ScenarioInstanceExecutorTest {
 		exec.run();
 
 		assertEquals(0, slow.getExitVal());
+		assertFalse(slow.wasTerminated());
 		assertEquals("sce was terminated.", exec.getTerminationStatus());
 	}
 

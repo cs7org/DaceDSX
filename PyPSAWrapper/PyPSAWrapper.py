@@ -286,6 +286,7 @@ class PyPSAWrapper():
                 except Exception as e:
                     print("step catched exception ")
                     print(e)
+                    raise
                 # 4. process
 
                 try:
@@ -299,6 +300,7 @@ class PyPSAWrapper():
                 except Exception as e:
                     print("postStep catched exception ")
                     print(e)
+                    raise
                 iteration = iteration + 1
             self.klog("finished")
 
@@ -306,15 +308,19 @@ class PyPSAWrapper():
             print("main loop catched exception - vvvvvvvv")
             print(e)
             print("main loop catched exception - ^^^^^^^")
+            self.klog("failed")
+            raise
 
         finally:
-            if self.api is not None:
-                self.api.write_results()
-                self.api.destroy()
-            if self.consumer is not None:
-                self.consumer.stop()
-            if self.timeSync is not None:
-                self.timeSync.leaveTiming()
+            try:
+                if self.api is not None:
+                    self.api.write_results()
+                    self.api.destroy()
+            finally:
+                if self.consumer is not None:
+                    self.consumer.stop()
+                if self.timeSync is not None:
+                    self.timeSync.leaveTiming()
             # saving results
             # self.api.network.export_to_hdf5(os. getcwd() + "/" + self.instanceID+'_results')
             # self.api.network.buses_t.v_mag_pu.to_csv("<repo-dir>/daceds4energy/_pypsa_results" + "/" +self.scenarioID +'_'+self.instanceID+'_results_v_mag_pu.csv', sep=';', index=True)

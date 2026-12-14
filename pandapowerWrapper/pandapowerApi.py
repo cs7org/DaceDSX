@@ -219,7 +219,11 @@ class pandapowerAPI(object):
         if responsibility and responsibility != ["*"]:
             self.buses_at_cut = self.get_cuts(responsibility)
             self.extract_network(responsibility)
-            self.buses_at_cut = responsibility
+            if self.network.ext_grid.empty:
+                # the cut took the slack away, the copy buses take its place like in PyPSAApi.extract_network
+                for bus in self.network.bus.index[self.network.bus.name.isin(self.buses_at_cut)]:
+                    pp.create_ext_grid(self.network, bus)
+            self.create_interface()
         else:
             print("PARAMETERS", self.parameters)
             try:
@@ -543,13 +547,15 @@ class pandapowerAPI(object):
     def get_cuts(self, responsibility):
         print("____get_cuts____", flush=True)
         indexes = []
+        buses_at_cut = []
         for bus in self.network.bus.iterrows():
             if self.network.bus.name[bus[0]] in responsibility:
                 indexes.append(bus[0])
         for bus in indexes:
             for elem in pp.toolbox.get_connected_buses(self.network, bus):
-                if elem not in indexes:
-                    self.buses_at_cut.append(self.network.bus.name[bus])
+                if elem not in indexes and self.network.bus.name[bus] not in buses_at_cut:
+                    buses_at_cut.append(self.network.bus.name[bus])
+        return buses_at_cut
 
     def create_interface(self):
         print("____create_interface____", flush=True)

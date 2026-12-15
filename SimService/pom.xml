@@ -12,6 +12,7 @@
   <java.version>11</java.version>		
   <maven.compiler.source>${java.version}</maven.compiler.source>
   <maven.compiler.target>${java.version}</maven.compiler.target>
+  <docker-java.version>3.7.1</docker-java.version>
 </properties>
 
   <repositories>
@@ -22,7 +23,33 @@
 	</repository>	
 </repositories>
 
+<!-- Docker, Fabric8 and Avro must use one compatible Jackson family in the executable JARs. -->
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>com.fasterxml.jackson</groupId>
+            <artifactId>jackson-bom</artifactId>
+            <version>2.20.1</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
 <dependencies>
+    <!-- A consuming Maven project does not inherit our dependency management. -->
+    <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-annotations</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+    </dependency>
     <dependency>
         <groupId>io.fabric8</groupId>
         <artifactId>kubernetes-client</artifactId>
@@ -33,12 +60,23 @@
 			<groupId>eu.fau.cs7.daceDS</groupId>
 			<artifactId>JavaBaseWrapper</artifactId>
 			<version>0.0.1-SNAPSHOT</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.github.docker-java</groupId>
+                    <artifactId>docker-java</artifactId>
+                </exclusion>
+            </exclusions>
 	</dependency>
 
 <dependency>
   <groupId>com.github.docker-java</groupId>
-  <artifactId>docker-java</artifactId>
-  <version>3.2.5</version>
+  <artifactId>docker-java-core</artifactId>
+  <version>${docker-java.version}</version>
+</dependency>
+<dependency>
+  <groupId>com.github.docker-java</groupId>
+  <artifactId>docker-java-transport-httpclient5</artifactId>
+  <version>${docker-java.version}</version>
 </dependency>
 	<dependency>
 		<groupId>org.json</groupId>

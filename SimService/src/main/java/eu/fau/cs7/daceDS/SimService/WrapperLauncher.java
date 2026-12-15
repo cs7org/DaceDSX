@@ -16,6 +16,7 @@ interface WrapperLauncher {
         String executor = Config.get("executor", "process").trim();
         if (executor.isEmpty() || executor.equals("process")) return process();
         if (executor.equals("kubernetes")) return KubernetesJobExecutor.launcher();
+        if (executor.equals("docker")) return DockerJobExecutor.launcher();
         throw new IllegalArgumentException("Invalid SimService executor: " + executor);
     }
 }

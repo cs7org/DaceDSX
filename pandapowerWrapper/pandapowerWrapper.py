@@ -288,6 +288,8 @@ class pandapowerWrapper():
             print("main loop catched exception - vvvvvvvv")
             print(e)
             print("main loop catched exception - ^^^^^^^")
+            self.klog("failed")
+            raise
 
         finally:
             if self.api is not None:

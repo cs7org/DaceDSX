@@ -1,0 +1,8 @@
+confluent-kafka[avro,schemaregistry]==2.15.1
+fastavro==1.13.0
+networkx==3.7
+numpy==1.26.4
+openpyxl==3.1.5
+pandapower==3.1.2
+pandas==2.3.3
+scipy==1.17.1

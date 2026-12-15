@@ -1,0 +1,32 @@
+{
+  "scenarioID": "docker_pandapower",
+  "domainReferences": {},
+  "simulationStart": 0,
+  "simulationEnd": 2000,
+  "execution": {
+    "randomSeed": 42,
+    "syncedParticipants": 1,
+    "constraints": "",
+    "priority": 0
+  },
+  "buildingBlocks": [
+    {
+      "instanceID": "PandapowerWrapper0",
+      "type": "pandapowerWrapper",
+      "layer": "micro",
+      "domain": "energy",
+      "stepLength": 1000,
+      "parameters": {},
+      "resources": {
+        "file:///../_data/resources/pandapower-test/network.json": "Network"
+      },
+      "results": {},
+      "synchronized": true,
+      "isExternal": false,
+      "responsibilities": [],
+      "observers": []
+    }
+  ],
+  "translators": [],
+  "projectors": []
+}

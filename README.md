@@ -13,7 +13,32 @@ In the following you will find a guide on how to install and run DaceDSX with th
 Further we provide a contribution guide and information on the licensing and publications.
 
 # Installation guide
-## What to install
+## Running modes
+
+The `executor` setting in `config.properties` controls how SimService starts each wrapper. The default (`process`) runs a local program. The other options are `docker` for one container per wrapper and `kubernetes` for one Job per wrapper.
+
+### Run pandapower with Docker Compose
+
+By default, Compose starts only the Kafka and Schema Registry stack. The `simulation` profile adds SimService and uses [config.docker.properties](SimService/config.docker.properties) with `executor=docker`. SimService controls the host Docker daemon through `/var/run/docker.sock`, so use this setup only on a trusted host.
+
+Run these commands from the repository root on Linux with Docker and Compose v2. The images include Java and Python.
+
+```bash
+docker build -t dacedsx/pandapower:local -f pandapowerWrapper/Dockerfile .
+docker-compose --profile simulation up -d --build --wait
+
+mkdir -p _data/resources/pandapower-test
+cp pandapowerWrapper/examples/network.json _data/resources/pandapower-test/
+docker-compose run --rm \
+  -v "$PWD/tests/regression/pandapower_docker/scenario.json:/scenario.json:ro" \
+  submit /scenario.json
+```
+
+`submit` runs SendScenarioObject in a temporary container. Check `_data/results/docker_pandapower/PandapowerWrapper0/results.xlsx` for the output.
+
+For another run, submit a copy of the scenario with a new `scenarioID`. Stop the stack with `docker-compose --profile simulation down`.
+
+## What to install for local execution
 
 * The simulation service is implemented for Linux operating systems, it is highly recommended to use Linux Ubuntu distribution (22.04). If you want to use it on Windows, please install [WSL](https://learn.microsoft.com/de-de/windows/wsl/install) and run all the commands in the WSL (open the cmd and write bash to activate WSL)
 * [JDK 11](https://jdk.java.net/archive/). 

@@ -80,6 +80,15 @@ services:
       timeout: 3s
       retries: 30
 
+  # Compose builds the image. SimService starts each wrapper on demand.
+  pandapower-image:
+    profiles: [simulation]
+    build:
+      context: .
+      dockerfile: pandapowerWrapper/Dockerfile
+    image: dacedsx/pandapower:local
+    scale: 0
+
   # One-off use only. Runs the existing Java sender without Docker daemon access.
   submit:
     profiles: [cli]

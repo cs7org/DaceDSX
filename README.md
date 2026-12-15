@@ -13,30 +13,31 @@ In the following you will find a guide on how to install and run DaceDSX with th
 Further we provide a contribution guide and information on the licensing and publications.
 
 # Installation guide
-## Running modes
+## Run with Docker Compose
 
-The `executor` setting in `config.properties` controls how SimService starts each wrapper. The default (`process`) runs a local program. The other options are `docker` for one container per wrapper and `kubernetes` for one Job per wrapper.
+Install [Docker Engine](https://docs.docker.com/engine/install/) and [Docker Compose](https://docs.docker.com/compose/install/). If you use the Compose plugin, replace `docker-compose` with `docker compose` below.
 
-### Run pandapower with Docker Compose
+The docker file  automatically builds all necessary images  with `--build`. the main orchestrator only run relevant images for the submitted scenario.
 
-By default, Compose starts only the Kafka and Schema Registry stack. The `simulation` profile adds SimService and uses [config.docker.properties](SimService/config.docker.properties) with `executor=docker`. SimService controls the host Docker daemon through `/var/run/docker.sock`, so use this setup only on a trusted host.
+Run these commands from the repository root. Replace `my-scenario.json` with your file in `_data/scenarios/`.
 
-Run these commands from the repository root on Linux with Docker and Compose v2. The images include Java and Python.
+<details>
+<summary>First run? Set up the example scenario</summary>
 
 ```bash
-docker build -t dacedsx/pandapower:local -f pandapowerWrapper/Dockerfile .
-docker-compose --profile simulation up -d --build --wait
-
 mkdir -p _data/resources/pandapower-test
 cp pandapowerWrapper/examples/network.json _data/resources/pandapower-test/
-docker-compose run --rm \
-  -v "$PWD/tests/regression/pandapower_docker/scenario.json:/scenario.json:ro" \
-  submit /scenario.json
+cp -n tests/regression/pandapower_docker/scenario.json _data/scenarios/my-scenario.json
 ```
 
-`submit` runs SendScenarioObject in a temporary container. Check `_data/results/docker_pandapower/PandapowerWrapper0/results.xlsx` for the output.
+</details>
 
-For another run, submit a copy of the scenario with a new `scenarioID`. Stop the stack with `docker-compose --profile simulation down`.
+```bash
+docker-compose --profile simulation up -d --build --wait
+docker-compose run --rm submit /data/scenarios/my-scenario.json
+```
+
+Results are saved in `_data/results/<scenarioID>/`.
 
 ## What to install for local execution
 

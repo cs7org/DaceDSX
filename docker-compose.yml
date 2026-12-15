@@ -47,3 +47,46 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  simservice:
+    profiles: [simulation]
+    build:
+      context: .
+      dockerfile: SimService/Dockerfile
+      args:
+        MAVEN_IMAGE: ${MAVEN_IMAGE:-maven:3.9-eclipse-temurin-11}
+    image: dacedsx/simservice:local
+    user: "${DACEDSX_USER:-0:0}"
+    group_add: ["${DOCKER_GID:-0}"]
+    depends_on:
+      broker:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+    environment:
+      DOCKER_DATA_ROOT: ${DACEDSX_DATA_ROOT:-${PWD}/_data}
+      DOCKER_NETWORK: ${COMPOSE_PROJECT_NAME}_default
+    volumes:
+      # Only the trusted launcher gets daemon access. Wrapper jobs never mount the socket.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DACEDSX_DATA_ROOT:-${PWD}/_data}:/data
+      - ./SimService/config.docker.properties:/app/config.properties:ro
+    stop_grace_period: 20s
+    tmpfs:
+      - /run/dacedsx:mode=1777
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/dacedsx/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # One-off use only. Runs the existing Java sender without Docker daemon access.
+  submit:
+    profiles: [cli]
+    image: dacedsx/simservice:local
+    entrypoint: ["java", "-jar", "/app/SendScenarioObject.jar"]
+    volumes:
+      - ${DACEDSX_DATA_ROOT:-${PWD}/_data}:/data:ro
+      - ./SimService/config.docker.properties:/app/config.properties:ro
+    tmpfs:
+      - /data/logs

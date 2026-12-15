@@ -145,6 +145,7 @@ public class SimulationService
 			public void run(){
 				logger.info("Starting to listen on "+Config.get(Config.CHANNEL_ORCHESTRATION));
 				scenarioConsumer.subscribe(Arrays.asList(Config.get(Config.CHANNEL_ORCHESTRATION)));
+				String readyFile = Config.get("readyFile", "");
 				
 					while (!MAINLOOP_STOPPED.get()) {
 						try {
@@ -203,6 +204,11 @@ public class SimulationService
 						}finally {
 							try{
 								scenarioConsumer.commitSync();
+								// The latest-offset listener can miss requests sent before its first assignment.
+								if (!readyFile.isEmpty() && !scenarioConsumer.assignment().isEmpty()) {
+									Files.writeString(Path.of(readyFile), "ready\n");
+									readyFile = "";
+								}
 							} catch (Exception e) {
 								logger.error("Error when commiting. " + e.getMessage());
 								publishStatus("Error when commiting. " +e.getMessage());	

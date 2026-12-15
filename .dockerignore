@@ -1,0 +1,12 @@
+**
+!JavaBaseWrapper/pom.xml
+!JavaBaseWrapper/src/main/**
+!SimService/pom.xml
+!SimService/src/main/**
+!SimService/config.docker.properties
+!pandapowerWrapper/*.py
+!pandapowerWrapper/requirements-docker.txt
+!pandapowerWrapper/config.docker.properties
+!PythonBaseWrapper/src/**
+!AvroSchemas/*.avsc
+**/__pycache__/

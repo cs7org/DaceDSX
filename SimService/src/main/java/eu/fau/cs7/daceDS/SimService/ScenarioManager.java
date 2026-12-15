@@ -38,8 +38,7 @@ import eu.fau.cs7.daceDS.datamodel.Translator;
 public class ScenarioManager {
 
 	private static HashMap<String, ScenarioInstanceExecutor> runningScenarioThreads= new HashMap<String,ScenarioInstanceExecutor>();
-	private static ArrayList<String> terminatedScenarioThreads= new ArrayList<String>();
-	private static HashMap<String, String> terminationStatus = new HashMap<String,String>();
+	private static final Map<String, RunResult> completedRuns = new HashMap<>();
 	static Logger logger  = Logger.getLogger(ScenarioManager.class.getName());
 	private static final long KILL_JOIN_MS = 10000;
 	private static ArrayList<String> knownSCEIDs = new ArrayList<String>();
@@ -53,10 +52,17 @@ public class ScenarioManager {
 		return runningScenarioThreads.size();
 	}
 	public static int getNoTerminatedScenarios(){
-		return terminatedScenarioThreads.size();
+		return completedRuns.size();
 	}
+
+	/** Returns null until cleanTerminatedScenarios or waitForScenario collects the run. */
+	public static RunResult getRunResult(String scenario) {
+		return completedRuns.get(scenario);
+	}
+
 	public static String getTerminationStatus(String scenario){
-		return terminationStatus.get(scenario);
+		RunResult result = getRunResult(scenario);
+		return result == null ? null : result.message();
 	}
 	
 	/** Configured scenarioMaxAge in ms, or the default if the property is missing or invalid. */
@@ -72,7 +78,7 @@ public class ScenarioManager {
 		for(Entry<String, ScenarioInstanceExecutor> entry : runningScenarioThreads.entrySet()) {
 			//entry.getValue().printStatus();
 			long age = entry.getValue().getAge();
-			if(age > maxAge) {
+			if(age > maxAge && entry.getValue().isAlive()) {
 				logger.info(entry.getKey() + " is running for too long ("+age+" ms > scenarioMaxAge "+maxAge+" ms) --> killing all related threads and spawned processes");
 				killScenario(entry.getKey());
 				killCount++;
@@ -97,8 +103,6 @@ public class ScenarioManager {
 			}
 			if(t.isAlive()) logger.warn("ScenarioRunner: "+scenario+" still alive "+KILL_JOIN_MS+" ms after kill");
 			logger.info("ScenarioRunner:killed thread for "+scenario);
-		//terminatedScenarioThreads.add(scenario);
-		//runningScenarioThreads.remove(scenario);
 	}
 
 	public void waitForScenario(String scenario) {
@@ -108,17 +112,18 @@ public class ScenarioManager {
 		}		
 		
 		ScenarioInstanceExecutor t = runningScenarioThreads.get(scenario);
-		logger.info("ScenarioRunner: waitForScenario="+scenario);
-			try {
-				t.join();
-			} catch (InterruptedException e) {
-				logger.error(e.getLocalizedMessage());
-			}
-			
-			logger.info("ScenarioRunner: waiting finished for  "+scenario);
+		try {
+			t.join();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return;
+		}
+		collectRun(scenario);
+	}
 
-		terminatedScenarioThreads.add(scenario);
-		runningScenarioThreads.remove(scenario);
+	private static void collectRun(String scenario) {
+		ScenarioInstanceExecutor runner = runningScenarioThreads.remove(scenario);
+		completedRuns.put(scenario, runner.getRunResult());
 	}
 	
 	public static ArrayList<String> cleanTerminatedScenarios() {
@@ -135,15 +140,7 @@ public class ScenarioManager {
 				}
 		}
 		
-		for(String scenario : newlyTerminated) {
-			ScenarioInstanceExecutor r = runningScenarioThreads.get(scenario);
-			terminationStatus.put(scenario, r.getTerminationStatus());
-			runningScenarioThreads.remove(scenario);
-			//todo: cleanup, delete files, topics
-			//Orphaned sim instances need to get informed, so they can stop waiting. they could also use the timeoutLimit to die
-		}
-
-		terminatedScenarioThreads.addAll(newlyTerminated);
+		newlyTerminated.forEach(ScenarioManager::collectRun);
 		
 		return newlyTerminated;
 	}

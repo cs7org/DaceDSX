@@ -37,9 +37,9 @@ public class ScenarioInstanceExecutor extends Thread{
 	private Scenario scenario;
 	private String scenarioID;
 	private String kafkaID;
-	private boolean done = false;
+	private volatile boolean cancelled;
 	private long startTime = -1;
-	private String terminationStatus;
+	private RunResult result;
 	
 	//Each thread executes one instance and hold its status
 	final HashMap<String, WrapperExecution> threads = new HashMap<>();
@@ -62,33 +62,42 @@ public class ScenarioInstanceExecutor extends Thread{
 		logger.info("ScenarioRunnerThread is started for " + scenarioID);
 		
 		
-		//todo: and now wait or terminate this thread?
+		boolean interrupted = false;
 		for(WrapperExecution t : threads.values()) {
-			try {
-				t.join();
-			} catch (InterruptedException e) {
-				logger.error(e.getLocalizedMessage());
+			while (t.isAlive()) {
+				try {
+					t.join();
+				} catch (InterruptedException e) {
+					interrupted = true;
+					kill();
+				}
 			}
 		}
-		terminationStatus = describeTermination();
+		result = describeTermination();
+		if (interrupted) Thread.currentThread().interrupt();
 
 		logger.info("ScenarioRunnerThread is exiting for " + scenarioID);
 	}
 
 	/** Status line for the end of the scenario, naming instances that failed to start or exited non-zero. */
-	private String describeTermination() {
+	private RunResult describeTermination() {
 		StringJoiner failed = new StringJoiner(", ");
 		for(Entry<String, WrapperExecution> entry : threads.entrySet()) {
 			WrapperExecution t = entry.getValue();
 			if(t.hasStartFailed()) failed.add(entry.getKey() + " (start failed)");
 			else if(t.getExitVal() != 0) failed.add(entry.getKey() + " (exit " + t.getExitVal() + ")");
 		}
-		if(failed.length() == 0) return scenarioID + " was terminated.";
-		return scenarioID + " was terminated. Failed instances: " + failed;
+		String message = scenarioID + " was terminated.";
+		if (failed.length() > 0) message += " Failed instances: " + failed;
+		return new RunResult(!cancelled && failed.length() == 0, message);
+	}
+
+	RunResult getRunResult() {
+		return result;
 	}
 
 	public String getTerminationStatus() {
-		return terminationStatus;
+		return result == null ? null : result.message();
 	}
 	
 	//run tools, provide resources and so on
@@ -178,7 +187,7 @@ public class ScenarioInstanceExecutor extends Thread{
 	
 
 	public void printStatus() {
-		logger.info("\nScenarioInstanceExector "+scenarioID+", done="+done+", there are "+threads.size()+" threads:");
+		logger.info("\nScenarioInstanceExector "+scenarioID+", cancelled="+cancelled+", there are "+threads.size()+" threads:");
 		for(Entry<String, WrapperExecution> entry : threads.entrySet()) {
 			logger.info(entry.getKey()+": running="+entry.getValue().isRunning()+", exitCode="+entry.getValue().getExitVal());
 		}
@@ -189,10 +198,9 @@ public class ScenarioInstanceExecutor extends Thread{
 	}
 	
 	public void kill() {
+		cancelled = true;
 		for(WrapperExecution execution : threads.values()) {
 			execution.terminate();
 		}
-
-		done = true;
 	}
 }

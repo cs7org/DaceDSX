@@ -13,6 +13,7 @@ import org.junit.Test;
 import eu.fau.cs7.daceDS.Component.Config;
 import eu.fau.cs7.daceDS.Kafka.ProducerImplKafka;
 import eu.fau.cs7.daceDS.SimService.ExecutorThread;
+import eu.fau.cs7.daceDS.SimService.RunResult;
 import eu.fau.cs7.daceDS.SimService.ScenarioManager;
 import eu.fau.cs7.daceDS.datamodel.BB;
 import eu.fau.cs7.daceDS.datamodel.Scenario;
@@ -25,7 +26,7 @@ public class SimServiceConsumerTest {
     private long exitCode;
 
     @Test
-    public void publishesResourcesOnceBetweenStartupAndScenarioPublication() {
+    public void publishesResourcesOnceBetweenStartupAndScenarioPublication() throws InterruptedException {
         int code = submit(() -> {
             events.add("resources");
             return true;
@@ -33,7 +34,15 @@ public class SimServiceConsumerTest {
 
         assertEquals(0, code);
         assertEquals(List.of("startup", "resources", "scenario"), events);
-        new ScenarioManager().waitForScenario(id);
+        assertNull(ScenarioManager.getRunResult(id));
+        for (int attempt = 0; attempt < 500; attempt++) {
+            if (ScenarioManager.cleanTerminatedScenarios().contains(id)) break;
+            Thread.sleep(10);
+        }
+        RunResult result = ScenarioManager.getRunResult(id);
+        assertNotNull("Run was not collected", result);
+        assertTrue(result.succeeded());
+        assertEquals(ScenarioManager.getTerminationStatus(id), result.message());
     }
 
     @Test
@@ -43,6 +52,7 @@ public class SimServiceConsumerTest {
             return false;
         }));
         assertEquals(List.of("startup", "resources", "terminate"), events);
+        assertNull(ScenarioManager.getRunResult(id));
     }
 
     @Test
@@ -61,6 +71,17 @@ public class SimServiceConsumerTest {
             throw new AssertionError("Resource callback ran before successful startup");
         }));
         assertEquals(List.of("startup", "terminate"), events);
+    }
+
+    @Test
+    public void successfulSubmissionCanStillProduceAFailedRun() {
+        exitCode = 7;
+        assertEquals(0, submit(() -> true));
+        new ScenarioManager().waitForScenario(id);
+        RunResult result = ScenarioManager.getRunResult(id);
+        assertNotNull(result);
+        assertFalse(result.succeeded());
+        assertTrue(result.message().contains("grid0 (exit 7)"));
     }
 
     @SuppressWarnings("unchecked")

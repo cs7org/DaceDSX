@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.Map.Entry;
 import java.util.StringJoiner;
+import java.util.function.BooleanSupplier;
 
 import org.apache.log4j.Logger;
 
@@ -92,6 +93,10 @@ public class ScenarioInstanceExecutor extends Thread{
 	
 	//run tools, provide resources and so on
 	public boolean instantiateScenario() {
+		return instantiateScenario(() -> true);
+	}
+
+	boolean instantiateScenario(BooleanSupplier resourcePublisher) {
 		
 		startTime = System.currentTimeMillis();
 
@@ -107,6 +112,12 @@ public class ScenarioInstanceExecutor extends Thread{
 					stopAfterFailedStartup();
 					return false;
 				}
+			}
+
+			if (!resourcePublisher.getAsBoolean()) {
+				logger.error("Resource publication failed for " + scenarioID);
+				stopAfterFailedStartup();
+				return false;
 			}
 
 			// Publish the scenario for wrappers and acknowledge the CLI submission.

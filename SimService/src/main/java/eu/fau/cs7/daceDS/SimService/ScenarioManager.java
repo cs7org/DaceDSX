@@ -13,6 +13,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 import org.apache.log4j.Logger;
@@ -173,7 +175,22 @@ public class ScenarioManager {
 		return addScenarioRun(scenario, timestamp, WrapperLauncher.configured());
 	}
 
+	/**
+	 * Calls the publisher synchronously after wrapper startup and before publishing the scenario.
+	 * The publisher must bound its own I/O. False or a runtime exception aborts startup (code 3).
+	 * A return of 0 means setup succeeded. Collect the eventual result via cleanTerminatedScenarios.
+	 */
+	public static int addScenarioRun(Scenario scenario, long timestamp, BooleanSupplier resourcePublisher) {
+		Objects.requireNonNull(resourcePublisher, "resourcePublisher");
+		return addScenarioRun(scenario, timestamp, WrapperLauncher.configured(), resourcePublisher);
+	}
+
 	static int addScenarioRun(Scenario scenario, long timestamp, WrapperLauncher launcher) {
+		return addScenarioRun(scenario, timestamp, launcher, () -> true);
+	}
+
+	private static int addScenarioRun(Scenario scenario, long timestamp, WrapperLauncher launcher,
+			BooleanSupplier resourcePublisher) {
 
 		//check if ids and types are safe to be used in a command line
 		String invalidID = findInvalidID(scenario);
@@ -203,7 +220,7 @@ public class ScenarioManager {
 		ScenarioInstanceExecutor runner = new ScenarioInstanceExecutor(scenario, launcher);
 		
 		//prepare
-		if(!runner.instantiateScenario()) {
+		if(!runner.instantiateScenario(resourcePublisher)) {
 			logger.info("Init ScenarioRunnerThread failed for " + scenario.getScenarioID());
 			return 3;
 		}

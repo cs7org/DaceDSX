@@ -119,6 +119,8 @@
                                 <mainClass>eu.fau.cs7.daceDS.SimService.Utils.SendScenarioObject</mainClass>
                             </manifest>
                         </archive>
+                        <!-- Keep the ordinary JAR as the Maven dependency. -->
+                        <attach>false</attach>
                         <appendAssemblyId>false</appendAssemblyId>
                         <finalName>SendScenarioObject</finalName>
                     </configuration>

@@ -1,5 +1,6 @@
 import unittest
-from unittest.mock import MagicMock, call
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, call, patch
 
 import kafka_stub  # noqa: F401
 from KafkaProducer import KafkaProducer
@@ -52,6 +53,45 @@ class ProducerDeliveryTest(unittest.TestCase):
         received.headers.return_value = list(sent['headers'].items())
         self.assertEqual(getMsgTime(received), 150)
         self.assertEqual(getMsgSender(received), 'A')
+
+
+class ProducerTopicTest(unittest.TestCase):
+
+    def setUp(self):
+        with patch('KafkaProducer.AdminClient') as admin_client:
+            self.producer = KafkaProducer('broker', 'registry', 'me', useAvro=False)
+        self.admin = admin_client.return_value
+
+    def test_create_topics_skips_existing_topic_and_waits_for_new_topic(self):
+        self.admin.list_topics.return_value.topics = {'grid.power': SimpleNamespace(topic='grid.power')}
+        future = Mock()
+        self.admin.create_topics.return_value = {'grid.voltage': future}
+        with patch('KafkaProducer.NewTopic') as new_topic:
+            result = self.producer.create_topics(['grid.power', 'grid.voltage'])
+        self.assertIs(result, self.admin.create_topics.return_value)
+        new_topic.assert_called_once_with('grid.voltage', 1, 1)
+        self.admin.create_topics.assert_called_once_with([new_topic.return_value])
+        future.result.assert_called_once_with()
+
+    def test_create_topics_waits_for_remaining_future_after_failure(self):
+        self.admin.list_topics.return_value.topics = {}
+        topics = ['grid.power', 'grid.voltage', 'grid.current']
+        first_call_fails = Mock(side_effect=[RuntimeError('creation failed'), None, None])
+        futures = {topic: Mock(result=Mock(side_effect=first_call_fails)) for topic in topics}
+        self.admin.create_topics.return_value = futures
+        with patch('KafkaProducer.NewTopic', side_effect=lambda *args: args):
+            self.producer.create_topics(topics)
+        self.admin.create_topics.assert_called_once_with([(topic, 1, 1) for topic in topics])
+        for future in futures.values():
+            future.result.assert_called_once_with()
+
+    def test_create_topics_does_nothing_when_all_topics_exist(self):
+        self.admin.list_topics.return_value.topics = {'grid.power': SimpleNamespace(topic='grid.power')}
+        with patch('KafkaProducer.NewTopic') as new_topic:
+            result = self.producer.create_topics(['grid.power'])
+        new_topic.assert_not_called()
+        self.admin.create_topics.assert_not_called()
+        self.assertIsNone(result)
 
 
 if __name__ == '__main__':

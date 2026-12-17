@@ -85,20 +85,92 @@ public class ScenarioInstanceExecutorTest {
 	}
 
 	@Test
+	public void killSignalsAllInstancesBeforeWaitingForAny() throws Exception {
+		// notes SIGTERM in term.<instanceID> and keeps running
+		ExecutorThreadTest.fakeLauncher(root, "stubborn", "trap 'touch \"" + root + "/term.$2\"' TERM\ntouch \"" + root + "/ready.$2\"\nwhile true; do sleep 0.1; done\n");
+		Scenario sce = scenario("a0", "stubborn", "b0", "stubborn");
+		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
+		exec.threads = exec.executeInstances(sce, false);
+		List<ExecutorThread> instances = new ArrayList<>(exec.threads.values());
+		for (int i = 0; i < 500 && !(new File(root, "ready.a0").exists() && new File(root, "ready.b0").exists()); i++) Thread.sleep(10);
+		File a = new File(root, "term.a0"), b = new File(root, "term.b0");
+
+		Thread killer = new Thread(exec::kill);
+		killer.start();
+		try {
+			for (int i = 0; i < 300 && !(a.exists() && b.exists()); i++) Thread.sleep(10);
+
+			assertTrue("an instance got SIGTERM only after another one was waited for", a.exists() && b.exists());
+		} finally {
+			killer.join(15000);
+		}
+		for (ExecutorThread t : instances) {
+			t.join(2000);
+			assertFalse("instance survived kill()", t.isAlive());
+		}
+	}
+
+	@Test
+	public void nonZeroExitWhileRunningTerminatesOtherInstances() throws Exception {
+		ExecutorThreadTest.fakeLauncher(root, "ok", "exec sleep 30\n");
+		ExecutorThreadTest.fakeLauncher(root, "late", "sleep 1; exit 3\n");
+		Scenario sce = scenario("ok0", "ok", "late0", "late");
+		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
+		exec.threads = exec.executeInstances(sce, false);
+		ExecutorThread ok = exec.threads.get("ok0");
+		for (int i = 0; i < 500 && ok.getPID() < 0; i++) Thread.sleep(10);
+
+		try {
+			exec.start();
+			exec.join(10000);
+
+			assertFalse("scenario kept running after an instance failed", exec.isAlive());
+			assertFalse("running instance was not terminated", ok.isAlive());
+			assertEquals("sce was terminated. Failed instances: late0 (exit 3)", exec.getTerminationStatus());
+		} finally {
+			ok.terminate();
+		}
+	}
+
+	@Test
+	public void zeroExitDoesNotTerminateOtherInstances() throws Exception {
+		ExecutorThreadTest.fakeLauncher(root, "quick", "exit 0\n");
+		ExecutorThreadTest.fakeLauncher(root, "slow", "sleep 2\n");
+		Scenario sce = scenario("quick0", "quick", "slow0", "slow");
+		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
+		exec.threads = exec.executeInstances(sce, false);
+		ExecutorThread slow = exec.threads.get("slow0");
+
+		exec.run();
+
+		assertEquals(0, slow.getExitVal());
+		assertFalse(slow.wasTerminated());
+		assertEquals("sce was terminated.", exec.getTerminationStatus());
+	}
+
+	@Test
 	public void terminationStatusNamesFailedInstances() throws Exception {
 		ExecutorThreadTest.fakeLauncher(root, "ok", "exit 0\n");
 		ExecutorThreadTest.fakeLauncher(root, "bad", "exit 3\n");
-		Scenario sce = scenario("ok0", "ok", "bad0", "bad", "none0", "missing");
+		Scenario sce = scenario("ok0", "ok", "bad0", "bad");
 		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
 
 		exec.threads = exec.executeInstances(sce, false);
 		exec.run();
 
-		String status = exec.getTerminationStatus();
-		assertTrue(status, status.startsWith("sce was terminated. Failed instances: "));
-		assertTrue(status, status.contains("bad0 (exit 3)"));
-		assertTrue(status, status.contains("none0 (start failed)"));
-		assertFalse(status, status.contains("ok0"));
+		assertEquals("sce was terminated. Failed instances: bad0 (exit 3)", exec.getTerminationStatus());
+	}
+
+	@Test
+	public void terminationStatusNamesStartFailure() throws Exception {
+		ExecutorThreadTest.fakeLauncher(root, "ok", "exit 0\n");
+		Scenario sce = scenario("ok0", "ok", "none0", "missing");
+		ScenarioInstanceExecutor exec = new ScenarioInstanceExecutor(sce, false);
+
+		exec.threads = exec.executeInstances(sce, false);
+		exec.run();
+
+		assertEquals("sce was terminated. Failed instances: none0 (start failed)", exec.getTerminationStatus());
 	}
 
 	@Test

@@ -1,0 +1,18 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+.mypy_cache/
+# Generated simulation output (reproduce with run_all.py)
+/results/
+/results_multi_battery/
+/results_mixed_der/
+/results_all_der/
+# Local editor / OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

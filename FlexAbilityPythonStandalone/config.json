@@ -1,0 +1,19 @@
+{
+  "battery": {
+    "capacity_kwh": 100.0,
+    "soc_init": 0.5,
+    "soc_min": 0.2,
+    "soc_max": 0.9,
+    "p_max_kw": 30.0
+  },
+  "simulation": {
+    "flexibility_horizon_h": 1.0,
+    "time_step_h": 1.0,
+    "requests_kw": [
+      20.0,
+      30.0,
+      -25.0,
+      -50.0
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "batteries": [
+    {
+      "id": "B1",
+      "capacity_kwh": 100,
+      "soc_init": 0.5,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_max_kw": 30
+    },
+    {
+      "id": "B2",
+      "capacity_kwh": 60,
+      "soc_init": 0.8,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_max_kw": 20
+    },
+    {
+      "id": "B3",
+      "capacity_kwh": 120,
+      "soc_init": 0.35,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_max_kw": 40
+    }
+  ],
+  "simulation": {
+    "flexibility_horizon_h": 1,
+    "time_step_h": 1,
+    "aggregate_requests_kw": [
+      60,
+      60,
+      -50,
+      -100,
+      30
+    ]
+  }
+}

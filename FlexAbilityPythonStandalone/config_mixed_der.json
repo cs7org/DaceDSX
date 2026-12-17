@@ -1,0 +1,68 @@
+{
+  "resources": [
+    {
+      "id": "B1",
+      "type": "stationary_battery",
+      "capacity_kwh": 100,
+      "soc_init": 0.5,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_max_kw": 30
+    },
+    {
+      "id": "B2",
+      "type": "stationary_battery",
+      "capacity_kwh": 60,
+      "soc_init": 0.75,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_max_kw": 20
+    },
+    {
+      "id": "EV1",
+      "type": "ev",
+      "capacity_kwh": 60,
+      "soc_init": 0.4,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_charge_max_kw": 11,
+      "p_discharge_max_kw": 11,
+      "availability_windows": [
+        {
+          "start_step": 0,
+          "end_step": 3
+        }
+      ],
+      "v2g_enabled": true
+    },
+    {
+      "id": "EV2",
+      "type": "ev",
+      "capacity_kwh": 75,
+      "soc_init": 0.5,
+      "soc_min": 0.2,
+      "soc_max": 0.9,
+      "p_charge_max_kw": 11,
+      "p_discharge_max_kw": 11,
+      "availability_windows": [
+        {
+          "start_step": 2,
+          "end_step": 5
+        }
+      ],
+      "v2g_enabled": false
+    }
+  ],
+  "simulation": {
+    "flexibility_horizon_h": 1,
+    "time_step_h": 1,
+    "aggregate_requests_kw": [
+      40,
+      -30,
+      50,
+      -40,
+      35,
+      -25
+    ]
+  }
+}

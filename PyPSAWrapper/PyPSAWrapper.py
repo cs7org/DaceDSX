@@ -52,7 +52,8 @@ import json
 
 class PyPSAWrapper():
     def __init__(self, scenarioID, instanceID):
-        self.regexTopic = ["^provision\.simulation\." + scenarioID + "\.energy\.network"]
+        self.regexTopic = ["^provision\.simulation\." + scenarioID + "\.energy\.network",
+            "^provision\.simulation\." + scenarioID + "\.energy\.Bus\."]
         self.topicPre = "provision.simulation." + scenarioID + ".energy."
         self.timeTopic = "orchestration.simulation." + scenarioID + ".sync"
         self.scetopic = ['provision.simulation.' + scenarioID + '.scenario']
@@ -229,6 +230,8 @@ class PyPSAWrapper():
                 realtopic = self.topicPre + subject + "." + line + "." + load
                 print(inMsg.topic(), "->", realtopic)
                 self.timeSync.notifiyAboutReceivedMessage(realtopic)
+            elif subject == "Bus":
+                self.timeSync.notifiyAboutReceivedMessage(inMsg.topic())
             else:
                 self.timeSync.notifiyAboutReceivedMessage(subject)
                 print(subject, "not supported jet")
